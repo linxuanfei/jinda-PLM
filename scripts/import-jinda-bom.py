@@ -7,7 +7,7 @@
 - 产品角色：自制件→自制 / 委外件→委外 / 外购件→采购 → PartIteration.source
 - 单位 → PartIteration.unit；数量+单位 → BomLinks.quantity/unit
 - 分类按 B05 型态字母：W针座/Y胶壳/T端子/B胶芯/P端子PIN/C盖子/M锁扣，
-  原材料(8/9 位数字编码) → 新建「原材料」分类；W/Y/T 挂 1.25mm 间距子节点
+  原材料(8/9 位数字编码) → 根级「原材料」分类（独立于连接器）；W/Y/T 挂 1.25mm 间距子节点
 - IBA 平铺属性：series=1.25T-1、productModel(产品型号)、weight(单重)、moldNo(模具编号)
 - BOM 行挂父件最新迭代（非精确引用，跟随最新版本）
 - 数量归一化：源表数量按「成品绝对用量」书写（3P 针座→3 端子→3 素材），
@@ -59,7 +59,7 @@ NEW_CATS = [
     ("jinda-pin", "端子PIN", "jinda-connector"),
     ("jinda-cover", "盖子", "jinda-connector"),
     ("jinda-lock", "锁扣", "jinda-connector"),
-    ("jinda-raw", "原材料", "jinda-connector"),
+    ("jinda-material", "原材料", None),   # 根级：原料不属于连接器零件
 ]
 tree = req("GET", "/classifications/tree", token=token)["data"]
 idx = {}
@@ -105,7 +105,7 @@ ROLE_TO_SOURCE = {"自制件": "自制", "委外件": "委外", "外购件": "�
 
 def cls_for(num):
     if re.fullmatch(r"\d{8,9}", num):
-        return idx.get("jinda-raw")
+        return idx.get("jinda-material")
     sp = num.split("-")
     if len(sp) >= 3 and sp[2] and sp[2][0].isalpha():
         return idx.get(TYPE_CAT.get(sp[2][0]))
