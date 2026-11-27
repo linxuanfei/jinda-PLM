@@ -180,7 +180,18 @@
           </a-auto-complete>
         </div>
         <div class="header-right">
-          <!-- CK-PLM 助手：用聊天的方式查系统数据（工具以当前用户权限执行） -->
+          <!-- 前台 / 管理后台一键切换：同一个网址、同一个账号，不用换登录 -->
+          <a-button
+            v-if="isPlatformAdmin"
+            class="admin-switch-btn"
+            size="small"
+            @click="goAdminArea"
+          >
+            <setting-outlined />
+            {{ isAdminArea ? '返回前台' : '管理后台' }}
+          </a-button>
+
+          <!-- 津达PLM 助手：用聊天的方式查系统数据（工具以当前用户权限执行） -->
           <AiAssistant />
 
           <!--
@@ -372,6 +383,14 @@ const collapsed = ref(false)
 const isPlatformAdmin = computed(() => {
   return userStore.roles && userStore.roles.includes('PLATFORM_ADMIN')
 })
+
+/** 当前是否在管理后台区域（系统配置 / 企业组织）—— 顶栏按钮据此在「管理后台 / 返回前台」间切换 */
+const isAdminArea = computed(() => /^\/(system|org)\//.test(route.path))
+
+/** 前台 ⇄ 管理后台切换 */
+const goAdminArea = () => {
+  router.push(isAdminArea.value ? '/home' : '/system/basic')
+}
 
 /** 是否为租户管理员（TENANT_ADMIN/ADMIN 角色或平台管理员） */
 const isTenantAdmin = computed(() => {
@@ -1013,6 +1032,26 @@ async function handleUserMenu({ key }) {
   font-size: 18px;
   color: #8c8c8c;
   transition: color 0.2s;
+}
+
+/* 前台 / 管理后台切换按钮（顶栏） */
+.admin-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(0, 150, 255, 0.45);
+  background: rgba(0, 150, 255, 0.08);
+  color: #1677ff;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+.admin-switch-btn:hover {
+  border-color: #1677ff;
+  background: rgba(0, 150, 255, 0.16);
+  color: #0958d9;
 }
 
 .header-icon:hover {
