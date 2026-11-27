@@ -11,7 +11,7 @@
   "license": "OPEN_SOURCE",
   "targetScale": "任意规模",
   "primaryScopeType": "PRODUCT_MODEL",
-  "author": { "org": "乘恺科技", "updatedAt": "2026-10-11" },
+  "author": { "org": "津达电子", "updatedAt": "2026-10-11" },
   "segments": [
     { "code": "GENERIC", "name": "通用（不限定细分领域）" }
   ],

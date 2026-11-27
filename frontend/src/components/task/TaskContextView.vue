@@ -74,7 +74,7 @@
         <a-descriptions-item label="状态">
           <a-tag :color="statusColor(process?.status)">{{ statusText(process?.status) }}</a-tag>
         </a-descriptions-item>
-        <!-- 发起人显示姓名：startUserId 是 Flowable 的账号标识（如 Kiween.Hu），
+        <!-- 发起人显示姓名：startUserId 是 Flowable 的账号标识（如 demo），
              startUserName 由后端按「负责人」同一套口径解析；解析不到才回落到账号 -->
         <a-descriptions-item label="发起人">
           {{ process?.startUserName || process?.startUserId || '—' }}

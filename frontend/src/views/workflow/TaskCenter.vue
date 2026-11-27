@@ -268,7 +268,7 @@ async function ensureUserOptions() {
   }
 }
 
-/** 姓名与账号都能命中（有人按姓名找、有人按 Kiween.Hu 找） */
+/** 姓名与账号都能命中（有人按姓名找、有人按 demo 找） */
 function filterUser(input, option) {
   const keyword = String(input || '').trim().toLowerCase()
   if (!keyword) return true

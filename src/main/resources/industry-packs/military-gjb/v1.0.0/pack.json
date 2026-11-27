@@ -11,7 +11,7 @@
   "license": "BUSINESS",
   "targetScale": "300-3000人",
   "primaryScopeType": "PRODUCT_MODEL",
-  "author": { "org": "乘恺科技", "updatedAt": "2026-10-03" },
+  "author": { "org": "津达电子", "updatedAt": "2026-10-03" },
   "segments": [
     { "code": "RADAR_EW",       "name": "雷达与电子对抗" },
     { "code": "COMM_NAV",       "name": "通信与导航" },

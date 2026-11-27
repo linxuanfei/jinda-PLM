@@ -7,7 +7,7 @@
   "controlLevel": "STANDARD",
   "license": "OPEN_SOURCE",
   "primaryScopeType": "PRODUCT_MODEL",
-  "author": { "org": "乘恺科技", "updatedAt": "2026-10-03" },
+  "author": { "org": "津达电子", "updatedAt": "2026-10-03" },
   "resources": [
     { "type": "LIFECYCLE",         "file": "lifecycles.json",       "count": 22, "scope": "PLATFORM", "display": "生命周期状态字典", "reusable": false },
     { "type": "VERSION_RULE",      "file": "versionRules.json",     "count": 1,  "scope": "PLATFORM", "display": "版本规则",         "reusable": false },

@@ -1,8 +1,8 @@
 /*
- * Copyright (c) 2026~2028 深圳乘恺科技有限公司
+ * Copyright (c) 2026 津达电子
  * All rights reserved.
  *
- * @author Kiween.Hu; Roney.Liu
+ * @author 津达电子信息化部
  */
 
 package cn.ck.plm.process.dto;
@@ -45,7 +45,7 @@ public class ProcessInstanceVO {
     /**
      * 发起人<b>显示名</b>（姓名）。
      *
-     * <p>为什么要与 {@code startUserId} 分开：后者是 Flowable 的原样标识（如 {@code Kiween.Hu} 这种账号），
+     * <p>为什么要与 {@code startUserId} 分开：后者是 Flowable 的原样标识（如 {@code demo} 这种账号），
      * 直接显示出来就是"发起人是账号、负责人却是姓名"的口径不一致。显示名按与办理人<b>同一套</b>解析
      * （{@code ProcessServiceImpl#displayNameOf}：先按人员 oid、再按用户名查，取 displayName），
      * 解析不到时为空，由前端回落到 {@code startUserId} —— 宁可在界面上看到一个账号，也不要看到空白。

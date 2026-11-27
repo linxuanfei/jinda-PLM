@@ -1,8 +1,8 @@
 /*
- * Copyright (c) 2026~2028 深圳乘恺科技有限公司
+ * Copyright (c) 2026 津达电子
  * All rights reserved.
  *
- * @author Kiween.Hu; Roney.Liu
+ * @author 津达电子信息化部
  */
 
 package cn.ck.plm.process.service.impl;
@@ -670,7 +670,7 @@ public class ProcessServiceImpl implements ProcessService {
         //   「设置审批人」管理的办理节点在 BPMN 里只有 candidateUsers（设计意图：可能多人 → 认领），
         //   候选人恰好一人时（单人办理的常态）要直接指派，任务才会进他的「待办」；
         //   否则先通知，通知到的是"assignee 还空着"的任务（用户实测反馈即此：
-        //   提交「设置审批人」后 Roney.Liu 收不到「申请填报与完善」任务、act_ru_task.assignee_ 为空）。
+        //   提交「设置审批人」后 demo 收不到「申请填报与完善」任务、act_ru_task.assignee_ 为空）。
         autoAssignSingleCandidateInHierarchy(task.getProcessInstanceId(), parentInstances);
         // 办理会推进流程：下游任务可能要落到别人头上，或者整条流程就此结束
         notifyTodoTasks(task.getProcessInstanceId(), user);
@@ -979,7 +979,7 @@ public class ProcessServiceImpl implements ProcessService {
      * {@code flow-designer/bpmn-compiler/compile.ts}，设计意图是"办理节点可能多人，由他们认领"）。
      * 但 Flowable 的语义里**候选人 ≠ 指派** —— 任务建出来 {@code assignee_} 为空，只会出现在
      * 「可认领」里，用户的感受就是"任务没派给我"（实测：提交「设置审批人」后
-     * Roney.Liu 收不到「申请填报与完善」任务，`act_ru_task.assignee_` 为空、
+     * demo 收不到「申请填报与完善」任务，`act_ru_task.assignee_` 为空、
      * `act_ru_identitylink` 里他是一条 candidate）。
      *
      * <p><b>口径</b>：候选人（userId 型）恰好一人、且没有候选组时 → 直接指派给这个人；
@@ -2672,7 +2672,7 @@ public class ProcessServiceImpl implements ProcessService {
         vo.setProcessDefinitionName(pi.getProcessDefinitionName());
         vo.setBusinessKey(pi.getBusinessKey());
         vo.setStartUserId(pi.getStartUserId());
-        // 发起人同样给显示名：办理页「流程信息」里显示出账号（Kiween.Hu）而「负责人」是姓名，
+        // 发起人同样给显示名：办理页「流程信息」里显示出账号（demo）而「负责人」是姓名，
         // 是同一页里两套口径（见 ProcessInstanceVO#startUserName）
         vo.setStartUserName(displayNameOf(pi.getStartUserId()));
         vo.setStartTime(pi.getStartTime());

@@ -1,8 +1,8 @@
 /*
- * Copyright (c) 2026~2028 深圳乘恺科技有限公司
+ * Copyright (c) 2026 津达电子
  * All rights reserved.
  *
- * @author Kiween.Hu; Roney.Liu
+ * @author 津达电子信息化部
  *
  * 变更单据专属的表单控件 —— 供 RenderFields 按 uiComponent 渲染。
  *

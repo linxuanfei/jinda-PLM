@@ -10,7 +10,7 @@ RUN mvn -B -q dependency:go-offline
 
 COPY src ./src
 RUN mvn -B -q package -DskipTests \
-    && find target -maxdepth 1 -name 'ck-plm-*.jar' ! -name '*.original' -exec cp {} /build/app.jar \;
+    && find target -maxdepth 1 -name 'jinda-plm-*.jar' ! -name '*.original' -exec cp {} /build/app.jar \;
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app

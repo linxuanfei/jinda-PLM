@@ -34,7 +34,7 @@ const hoursAgo = (h: number) => new Date(NOW - h * 3600 * 1000).toISOString()
 
 const announcement = {
   title: '系统升级公告',
-  content: 'CK-PLM于今天下午16:30完成了版本升级，从0.15升级到0.20版本！！！',
+  content: '津达PLM于今天下午16:30完成了版本升级，从0.15升级到0.20版本！！！',
   isRead: false,
   createdAt: hoursAgo(1),
 }
@@ -45,7 +45,7 @@ const fresh = (patch: Record<string, unknown> = {}) => ({ ...announcement, ...pa
 describe('滚动消息条文案', () => {
   it('显示正文摘要，而不是只有标题', () => {
     const text = notifTickerText([fresh()], NOW)
-    expect(text).toContain('系统升级公告：CK-PLM于今天下午16:30完成了版本升级')
+    expect(text).toContain('系统升级公告：津达PLM于今天下午16:30完成了版本升级')
   })
 
   it('未读以 ● 起头，已读不加标记', () => {

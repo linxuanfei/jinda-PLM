@@ -10,7 +10,7 @@
   "license": "BUSINESS",
   "targetScale": "50-1000人",
   "primaryScopeType": "PRODUCT_MODEL",
-  "author": { "org": "乘恺科技", "updatedAt": "2026-10-03" },
+  "author": { "org": "津达电子", "updatedAt": "2026-10-03" },
   "resources": [
     { "type": "LIFECYCLE",      "file": "lifecycles.json",      "count": 3, "scope": "PLATFORM", "display": "生命周期状态字典", "reusable": false },
     { "type": "CLASSIFICATION", "file": "classifications.json", "count": 144, "scope": "PLATFORM", "display": "分类树",       "reusable": false },

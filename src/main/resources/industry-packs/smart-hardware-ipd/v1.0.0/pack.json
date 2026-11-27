@@ -11,7 +11,7 @@
   "license": "BUSINESS",
   "targetScale": "100-1000人",
   "primaryScopeType": "PRODUCT_MODEL",
-  "author": { "org": "乘恺科技", "updatedAt": "2026-10-03" },
+  "author": { "org": "津达电子", "updatedAt": "2026-10-03" },
   "segments": [
     { "code": "WEARABLE",       "name": "智能穿戴" },
     { "code": "SMART_HOME",     "name": "智能家居" },

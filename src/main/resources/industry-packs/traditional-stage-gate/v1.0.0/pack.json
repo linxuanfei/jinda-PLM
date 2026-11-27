@@ -11,7 +11,7 @@
   "license": "BUSINESS",
   "targetScale": "50-500人",
   "primaryScopeType": "PRODUCT_MODEL",
-  "author": { "org": "乘恺科技", "updatedAt": "2026-10-03" },
+  "author": { "org": "津达电子", "updatedAt": "2026-10-03" },
   "segments": [
     { "code": "MACHINERY",       "name": "通用机械" },
     { "code": "HOME_ELECTRIC",   "name": "家用电器" },
