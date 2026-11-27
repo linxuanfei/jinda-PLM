@@ -38,6 +38,8 @@ const props = defineProps({
   value: { type: String, default: '' },
   /** 是否禁用（只读展示，此属性保持接口兼容） */
   disabled: { type: Boolean, default: false },
+  /** 当前表单值：供「表单字段」段实时预览（如 { pins: '10', partType: 'W' }） */
+  formData: { type: Object, default: () => ({}) },
 })
 
 const loading = ref(false)
@@ -67,6 +69,18 @@ const previewCode = computed(() => {
         try {
           const cfg = typeof seg.config === 'string' ? JSON.parse(seg.config) : (seg.config || {})
           return cfg.clsPreview || ''
+        } catch { return '' }
+      }
+      case 'FORM_FIELD': {
+        try {
+          const cfg = typeof seg.config === 'string' ? JSON.parse(seg.config) : (seg.config || {})
+          const field = cfg.field
+          let v = field && props.formData ? props.formData[field] : ''
+          v = v == null ? '' : String(v).trim()
+          if (!v) v = cfg.default != null ? String(cfg.default) : ''
+          if (v && cfg.map && Object.prototype.hasOwnProperty.call(cfg.map, v)) v = String(cfg.map[v])
+          if (!v) return cfg.previewPlaceholder || ('{' + (field || '字段') + '}')
+          return `${cfg.prefix || ''}${v}${cfg.suffix || ''}`
         } catch { return '' }
       }
       default:

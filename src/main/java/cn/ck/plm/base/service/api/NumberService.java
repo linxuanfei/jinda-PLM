@@ -12,6 +12,7 @@ import cn.ck.plm.base.entity.Number;
 import cn.ck.plm.base.entity.NumberSegment;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 编码规则服务接口。
@@ -86,12 +87,33 @@ public interface NumberService {
     String generate(String ruleCode);
 
     /**
+     * 根据编码规则生成下一个编码（带实体创建上下文）。
+     *
+     * <p>{@code FORM_FIELD} 段取值来自 context（新建表单字段名 → 值）；
+     * 不传 context 时该类型段输出默认值。
+     *
+     * @param ruleCode 规则编码
+     * @param context  实体创建上下文（表单字段值），可为 null
+     * @return 生成的编码字符串
+     */
+    String generate(String ruleCode, Map<String, Object> context);
+
+    /**
      * 预览编码格式（不递增流水号，SERIAL 段用起始值占位）。
      *
      * @param ruleCode 规则编码
      * @return 预览编码（如 "PART-2026-0001"）
      */
     String preview(String ruleCode);
+
+    /**
+     * 预览编码格式（带实体创建上下文，供新建表单按当前填写值实时预览）。
+     *
+     * @param ruleCode 规则编码
+     * @param context  实体创建上下文（表单字段值），可为 null
+     * @return 预览编码
+     */
+    String preview(String ruleCode, Map<String, Object> context);
 
     /**
      * 获取规则的所有段定义（按 sortOrder 升序）。
@@ -110,6 +132,15 @@ public interface NumberService {
     String generateNumberForType(String typeCode);
 
     /**
+     * 根据实体类型编码自动查找绑定的编码规则并生成编号（带创建上下文）。
+     *
+     * @param typeCode 实体类型编码（对应 TypeDefinition.code，如 DOCUMENT / PART 等）
+     * @param context  实体创建上下文（表单字段值），可为 null
+     * @return 生成的编码字符串；若类型未绑定规则则返回 null
+     */
+    String generateNumberForType(String typeCode, Map<String, Object> context);
+
+    /**
      * 为 MasterEntity 自动生成编号（若 number 为空）。
      *
      * <p>根据 typeCode 查找绑定的编码规则并生成编号，写入 entity.setNumber()。若已有编号则跳过。
@@ -118,4 +149,16 @@ public interface NumberService {
      * @param typeCode 类型定义编码（如 DOCUMENT / PART）
      */
     void generateNumberIfNeeded(MasterEntity entity, String typeCode);
+
+    /**
+     * 为 MasterEntity 自动生成编号（若 number 为空），并透传创建上下文。
+     *
+     * <p>新建部件时，编号规则中的「表单字段」段要从这次提交的表单值取值，
+     * 因此创建编排必须走本重载把 payload 传进来。
+     *
+     * @param entity   主实体对象
+     * @param typeCode 类型定义编码（如 DOCUMENT / PART）
+     * @param context  实体创建上下文（表单字段值），可为 null
+     */
+    void generateNumberIfNeeded(MasterEntity entity, String typeCode, Map<String, Object> context);
 }

@@ -146,12 +146,16 @@ public class NumberRuleController {
 
     /**
      * 预览编码格式（SERIAL 段使用起始值占位，不递增）。
+     *
+     * <p>可选请求体传表单字段样例值（如 {@code {"pins":"10","partType":"W"}}），
+     * 「表单字段」段按样例值预览；不传则用段配置的默认值。
      */
     @PostMapping("/{code}/preview")
-    public ApiResponse<String> preview(@PathVariable String code) {
+    public ApiResponse<String> preview(@PathVariable String code,
+                                       @RequestBody(required = false) Map<String, Object> context) {
         log.debug("预览编码: ruleCode={}", code);
         try {
-            String previewed = numberService.preview(code);
+            String previewed = numberService.preview(code, context);
             return ApiResponse.ok(previewed);
         } catch (IllegalArgumentException e) {
             return ApiResponse.fail(400, e.getMessage());

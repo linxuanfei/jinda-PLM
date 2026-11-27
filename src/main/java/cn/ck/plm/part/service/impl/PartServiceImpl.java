@@ -127,7 +127,7 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         String unit = ibaDataSupport.getString(payload, "unit");
         String source = ibaDataSupport.getString(payload, "source");
 
-        Part created = create(part, ckfileOid, attachmentOid, unit, source);
+        Part created = create(part, ckfileOid, attachmentOid, unit, source, payload);
 
         PartIteration latest = findLatestIteration(created.getOid());
         String iterationOid = latest != null ? latest.getOid() : created.getOid();
@@ -256,6 +256,13 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
     @Override
     @Transactional
     public Part create(Part part, String ckfileOid, String attachmentOid, String unit, String source) {
+        return create(part, ckfileOid, attachmentOid, unit, source, null);
+    }
+
+    @Override
+    @Transactional
+    public Part create(Part part, String ckfileOid, String attachmentOid, String unit, String source,
+                       java.util.Map<String, Object> context) {
         if (part.getOid() == null || part.getOid().isEmpty()) {
             part.setOid(java.util.UUID.randomUUID().toString());
         }
@@ -280,7 +287,7 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         part.setFolderOid(normalizeOid(part.getFolderOid()));
         part.setStageOid(normalizeOid(part.getStageOid()));
 
-        numberService.generateNumberIfNeeded(part, part.getTypeDefinitionCode());
+        numberService.generateNumberIfNeeded(part, part.getTypeDefinitionCode(), context);
         partMapper.insert(part);
 
         PartIteration iter = new PartIteration();

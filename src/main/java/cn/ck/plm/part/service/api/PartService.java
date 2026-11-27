@@ -23,6 +23,20 @@ public interface PartService extends MasterService {
     /** 创建部件（含初始子版本 A.1、CKFile 主文件关联、CKAttachment 附件绑定、迭代级 unit/source） */
     Part create(Part part, String ckfileOid, String attachmentOid, String unit, String source);
 
+    /**
+     * 创建部件（带实体创建上下文，用于「表单字段」编码段取值）。
+     *
+     * @param part         部件主对象（number 为空时按类型绑定的编码规则生成）
+     * @param ckfileOid    主文件 oid
+     * @param attachmentOid 附件 oid
+     * @param unit         单位
+     * @param source       来源
+     * @param context      创建上下文（新建表单字段值），可为 null
+     * @return 创建后的部件
+     */
+    Part create(Part part, String ckfileOid, String attachmentOid, String unit, String source,
+                java.util.Map<String, Object> context);
+
     /** 更新部件基本信息 */
     Part update(Part part);
 

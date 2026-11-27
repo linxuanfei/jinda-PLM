@@ -573,6 +573,8 @@ const RenderFields = {
           return h(NumberPreview, {
             value: value,
             typeDefinitionOid: this.typeDefinitionOid || field.typeDefinitionOid,
+            // 表单当前值：「表单字段」编码段按用户正在填写的属性实时预览
+            formData: this.formData || {},
             disabled: isReadonly,
           })
 

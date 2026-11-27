@@ -143,6 +143,7 @@
                   <a-select-option value="DAY">日期</a-select-option>
                   <a-select-option value="SERIAL">流水号</a-select-option>
                   <a-select-option value="CLASSIFICATION">分类码</a-select-option>
+                  <a-select-option value="FORM_FIELD">表单字段</a-select-option>
                 </a-select>
               </a-col>
               <!-- CONST / SEPARATOR → fixedValue -->
@@ -174,6 +175,24 @@
                 <a-button type="link" size="small" danger @click="removeSegment(idx)">
                   <DeleteOutlined />
                 </a-button>
+              </a-col>
+            </a-row>
+            <!-- FORM_FIELD → 字段名 / 前缀 / 后缀 / 默认值 / 值映射 -->
+            <a-row v-if="seg.segmentType === 'FORM_FIELD'" :gutter="8" style="margin-top:6px; padding-left:28px">
+              <a-col :span="6">
+                <a-input v-model:value="seg.ffField" size="small" placeholder="表单字段名，如 pins" />
+              </a-col>
+              <a-col :span="3">
+                <a-input v-model:value="seg.ffPrefix" size="small" placeholder="前缀" />
+              </a-col>
+              <a-col :span="3">
+                <a-input v-model:value="seg.ffSuffix" size="small" placeholder="后缀，如 P" />
+              </a-col>
+              <a-col :span="3">
+                <a-input v-model:value="seg.ffDefault" size="small" placeholder="默认值" />
+              </a-col>
+              <a-col :span="9">
+                <a-input v-model:value="seg.ffMap" size="small" placeholder='值映射 JSON（可选），如 {"1.25mm":"1.25T"}' />
               </a-col>
             </a-row>
           </div>
@@ -309,7 +328,8 @@ const SEGMENT_LABELS = {
   MONTH: '月',
   DAY: '日',
   SERIAL: '流水',
-  CLASSIFICATION: '分类'
+  CLASSIFICATION: '分类',
+  FORM_FIELD: '字段'
 }
 
 function formatSegments(segments) {
@@ -333,6 +353,10 @@ function formatSegment(seg) {
       return `{${'0'.repeat(seg.serialLength || 4)}}`
     case 'CLASSIFICATION':
       return seg.clsPreview || '{分类码}'
+    case 'FORM_FIELD': {
+      if (!seg.ffField) return '{字段}'
+      return `{${seg.ffField}${seg.ffSuffix || ''}}`
+    }
     default:
       return `{?}`
   }
@@ -394,7 +418,12 @@ async function openEdit(record) {
           config: s.config || null,
           clsOid: s.config ? (() => { try { return JSON.parse(s.config).classificationOid } catch { return null } })() : null,
           clsDisplayName: s.config ? (() => { try { return JSON.parse(s.config).clsDisplayName } catch { return null } })() : '',
-          clsPreview: s.config ? (() => { try { return JSON.parse(s.config).clsPreview } catch { return null } })() : ''
+          clsPreview: s.config ? (() => { try { return JSON.parse(s.config).clsPreview } catch { return null } })() : '',
+          ffField: s.config ? (() => { try { return JSON.parse(s.config).field || '' } catch { return '' } })() : '',
+          ffPrefix: s.config ? (() => { try { return JSON.parse(s.config).prefix || '' } catch { return '' } })() : '',
+          ffSuffix: s.config ? (() => { try { return JSON.parse(s.config).suffix || '' } catch { return '' } })() : '',
+          ffDefault: s.config ? (() => { try { return JSON.parse(s.config).default || '' } catch { return '' } })() : '',
+          ffMap: s.config ? (() => { try { const m = JSON.parse(s.config).map; return m ? JSON.stringify(m) : '' } catch { return '' } })() : ''
         }))
       }
       updatePreview()
@@ -415,7 +444,12 @@ function addSegment() {
     config: null,
     clsOid: null,
     clsDisplayName: '',
-    clsPreview: ''
+    clsPreview: '',
+    ffField: '',
+    ffPrefix: '',
+    ffSuffix: '',
+    ffDefault: '',
+    ffMap: ''
   })
 }
 
@@ -436,6 +470,11 @@ function onSegmentTypeChange(seg) {
   seg.clsOid = null
   seg.clsDisplayName = ''
   seg.clsPreview = ''
+  seg.ffField = ''
+  seg.ffPrefix = ''
+  seg.ffSuffix = ''
+  seg.ffDefault = ''
+  seg.ffMap = ''
   updatePreview()
 }
 
@@ -463,6 +502,18 @@ async function handleSave() {
     return
   }
 
+  // 表单字段段：字段名必填、值映射必须是合法 JSON
+  for (const s of segments) {
+    if (s.segmentType !== 'FORM_FIELD') continue
+    if (!s.ffField || !s.ffField.trim()) {
+      message.warning('「表单字段」段必须填写表单字段名')
+      return
+    }
+    if (s.ffMap && s.ffMap.trim()) {
+      try { JSON.parse(s.ffMap) } catch { message.warning(`段「${s.ffField}」的值映射不是合法 JSON`); return }
+    }
+  }
+
   modal.saving = true
   try {
     const payload = {
@@ -478,7 +529,19 @@ async function handleSave() {
         serialLength: s.serialLength || null,
         serialStart: s.serialStart || null,
         description: s.description || null,
-        config: s.config || null
+        config: (() => {
+          if (s.segmentType === 'FORM_FIELD') {
+            const cfg = {
+              field: (s.ffField || '').trim(),
+              prefix: s.ffPrefix || '',
+              suffix: s.ffSuffix || '',
+              default: s.ffDefault || ''
+            }
+            if (s.ffMap && s.ffMap.trim()) cfg.map = JSON.parse(s.ffMap)
+            return JSON.stringify(cfg)
+          }
+          return s.config || null
+        })()
       }))
     }
 

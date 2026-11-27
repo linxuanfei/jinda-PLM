@@ -183,28 +183,44 @@ public class DefaultNumberService implements NumberService {
     @Override
     @Transactional
     public String generate(String ruleCode) {
+        return generate(ruleCode, null);
+    }
+
+    @Override
+    @Transactional
+    public String generate(String ruleCode, Map<String, Object> context) {
         Number rule = loadRule(ruleCode);
         List<NumberSegment> segments = rule.getSegments();
         if (segments == null || segments.isEmpty()) {
             throw new IllegalStateException("编码规则 '" + ruleCode + "' 未定义任何段");
         }
-        return buildCode(segments, true);
+        return buildCode(segments, true, context);
     }
 
     @Override
     public String preview(String ruleCode) {
+        return preview(ruleCode, null);
+    }
+
+    @Override
+    public String preview(String ruleCode, Map<String, Object> context) {
         Number rule = loadRule(ruleCode);
         List<NumberSegment> segments = rule.getSegments();
         if (segments == null || segments.isEmpty()) {
             throw new IllegalStateException("编码规则 '" + ruleCode + "' 未定义任何段");
         }
-        return buildCode(segments, false);
+        return buildCode(segments, false, context);
     }
 
     // ==================== 类型绑定编码生成 ====================
 
     @Override
     public String generateNumberForType(String typeCode) {
+        return generateNumberForType(typeCode, null);
+    }
+
+    @Override
+    public String generateNumberForType(String typeCode, Map<String, Object> context) {
         if (typeCode == null || typeCode.trim().isEmpty()) {
             return null;
         }
@@ -218,7 +234,7 @@ public class DefaultNumberService implements NumberService {
             log.debug("类型 {} 未绑定编码规则", typeCode);
             return null;
         }
-        String number = generate(link.getNumberRuleCode());
+        String number = generate(link.getNumberRuleCode(), context);
         log.info("自动生成编号: typeCode={}, ruleCode={}, number={}",
                 typeCode, link.getNumberRuleCode(), number);
         return number;
@@ -226,6 +242,11 @@ public class DefaultNumberService implements NumberService {
 
     @Override
     public void generateNumberIfNeeded(MasterEntity entity, String typeCode) {
+        generateNumberIfNeeded(entity, typeCode, null);
+    }
+
+    @Override
+    public void generateNumberIfNeeded(MasterEntity entity, String typeCode, Map<String, Object> context) {
         if (entity == null) return;
         String number = entity.getNumber();
         if (number != null && !number.trim().isEmpty()) return;
@@ -233,7 +254,7 @@ public class DefaultNumberService implements NumberService {
         if (typeCode == null || typeCode.trim().isEmpty()) return;
 
         try {
-            String generated = generateNumberForType(typeCode);
+            String generated = generateNumberForType(typeCode, context);
             if (generated != null) {
                 entity.setNumber(generated);
             }
@@ -254,13 +275,19 @@ public class DefaultNumberService implements NumberService {
         }
         for (NumberSegment seg : segments) {
             seg.setRuleCode(number.getCode());
+            if (seg.getOid() == null || seg.getOid().isEmpty()) {
+                seg.setOid(java.util.UUID.randomUUID().toString());
+            }
             if ("SERIAL".equals(seg.getSegmentType())) {
                 if (seg.getSerialStart() == null) seg.setSerialStart(1);
                 if (seg.getSerialLength() == null) seg.setSerialLength(4);
                 if (seg.getCurrentValue() == null) seg.setCurrentValue(seg.getSerialStart());
             }
+            // 逐行插入而不是 batchInsert：多行 INSERT 会被租户拦截器在列尾追加一个
+            // tenant_oid 值，导致「列数 16 / 占位符 15」失配（上游遗留 bug）。
+            // 单行插入由拦截器正常补租户列，段数量很小（个位数），逐行没有性能问题。
+            segmentMapper.insert(seg);
         }
-        segmentMapper.batchInsert(segments);
     }
 
     /**
@@ -292,14 +319,14 @@ public class DefaultNumberService implements NumberService {
      * @param doIncrement true 则对 SERIAL 段执行原子递增，false 预览模式
      * @return 拼接后的编码字符串
      */
-    private String buildCode(List<NumberSegment> segments, boolean doIncrement) {
+    private String buildCode(List<NumberSegment> segments, boolean doIncrement, Map<String, Object> context) {
         StringBuilder sb = new StringBuilder();
 
         for (NumberSegment seg : segments) {
             String type = seg.getSegmentType();
             SegmentValueProvider matched = findProvider(type);
             if (matched != null) {
-                sb.append(matched.generate(seg, doIncrement));
+                sb.append(matched.generate(seg, doIncrement, context));
             } else {
                 log.warn("未找到段类型 '{}' 对应的 Provider (段oid={})", type, seg.getOid());
             }
