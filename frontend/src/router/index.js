@@ -122,58 +122,63 @@ const routes = [
         path: 'log',
         name: 'OperationLog',
         component: () => import('@/views/system/OperationLogPage.vue'),
-        meta: { title: '操作日志' }
+        meta: { title: '操作日志' , admin: true}
+      },
+      // 管理后台统一入口：前台顶栏「管理后台」按钮跳这里
+      {
+        path: 'admin',
+        redirect: '/system/basic'
       },
       // 系统配置
       {
         path: 'system/basic',
         name: 'SystemBasic',
         component: () => import('@/views/system/BusinessConfig.vue'),
-        meta: { title: '业务配置' }
+        meta: { title: '业务配置' , admin: true}
       },
       {
         path: 'system/storage',
         name: 'FileStorageConfig',
         component: () => import('@/views/system/FileStorageConfig.vue'),
-        meta: { title: '文件存储配置' }
+        meta: { title: '文件存储配置' , admin: true}
       },
       {
         path: 'system/softtype',
         name: 'SoftType',
         component: () => import('@/views/system/TypePage.vue'),
-        meta: { title: '模型配置' }
+        meta: { title: '模型配置' , admin: true}
       },
       {
         path: 'system/designer',
         name: 'PageDesigner',
         component: () => import('@/views/system/PageDesigner.vue'),
-        meta: { title: '页面设计器' }
+        meta: { title: '页面设计器' , admin: true}
       },
       {
         path: 'system/security',
         name: 'SystemSecurity',
         component: () => import('@/views/system/SystemPage.vue'),
-        meta: { title: '安全策略' }
+        meta: { title: '安全策略' , admin: true}
       },
       {
         path: 'system/tenants',
         name: 'TenantReview',
         component: () => import('@/views/system/TenantReview.vue'),
-        meta: { title: '租户审核' }
+        meta: { title: '租户审核' , admin: true}
       },
       {
         // 行业包：平台管理员查看各行业包的内容（行业 + 内嵌方法论）
         path: 'system/industry-packs',
         name: 'IndustryPacks',
         component: () => import('@/views/system/IndustryPackPage.vue'),
-        meta: { title: '行业包' }
+        meta: { title: '行业包' , admin: true}
       },
       {
         // 问题反馈：平台管理员跨租户查看各租户用户提交的反馈，并回复到人（站内通知）
         path: 'system/feedback',
         name: 'FeedbackManage',
         component: () => import('@/views/system/FeedbackManage.vue'),
-        meta: { title: '问题反馈' }
+        meta: { title: '问题反馈' , admin: true}
       },
       // 工作流
       // 「流程清单」已由新一代设计器承载（DSL + X6 画布，spec: docs/ck-plm-flow-designer-spec.md）：
@@ -183,7 +188,7 @@ const routes = [
         path: 'workflow/design',
         name: 'ProcessDesign',
         component: () => import('@/views/workflow/FlowDesignerPage.vue'),
-        meta: { title: '流程清单' }
+        meta: { title: '流程清单' , admin: true}
       },
       // 兼容旧链接（含带 ?templateOid= 的深链）：重定向到「流程清单」并保留查询参数
       {
@@ -194,7 +199,7 @@ const routes = [
         path: 'workflow/monitor',
         name: 'ProcessMonitor',
         component: () => import('@/views/workflow/ProcessMonitor.vue'),
-        meta: { title: '流程监控' }
+        meta: { title: '流程监控' , admin: true}
       },
       {
         // 流程实例详情：独立页面（此前是从监控列表弹的模态框，进度/变量在弹框里看不清）
@@ -228,44 +233,44 @@ const routes = [
         path: 'org/announcements',
         name: 'OrgAnnouncements',
         component: () => import('@/views/NotificationCenter.vue'),
-        meta: { title: '企业公告', notificationType: 'ANNOUNCEMENT' }
+        meta: { title: '企业公告', notificationType: 'ANNOUNCEMENT' , admin: true}
       },
       // 企业组织
       {
         path: 'org/users',
         name: 'OrgUsers',
         component: () => import('@/views/org/UserManage.vue'),
-        meta: { title: '用户管理' }
+        meta: { title: '用户管理' , admin: true}
       },
       {
         path: 'org/roles',
         name: 'OrgRoles',
         component: () => import('@/views/org/OrgPage.vue'),
-        meta: { title: '角色定义' }
+        meta: { title: '角色定义' , admin: true}
       },
       {
         path: 'org/info',
         name: 'OrgInfo',
         component: () => import('@/views/org/TenantInfo.vue'),
-        meta: { title: '企业信息' }
+        meta: { title: '企业信息' , admin: true}
       },
       {
         path: 'org/dept',
         name: 'OrgDept',
         component: () => import('@/views/org/OrgPage.vue'),
-        meta: { title: '部门架构' }
+        meta: { title: '部门架构' , admin: true}
       },
       {
         path: 'org/admins',
         name: 'AdminManager',
         component: () => import('@/views/org/AdminManager.vue'),
-        meta: { title: '角色成员' }
+        meta: { title: '角色成员' , admin: true}
       },
       {
         path: 'org/config',
         name: 'OrgBusinessConfig',
         component: () => import('@/views/system/BusinessConfig.vue'),
-        meta: { title: '业务配置' }
+        meta: { title: '业务配置' , admin: true}
       },
       // 个人信息
       {

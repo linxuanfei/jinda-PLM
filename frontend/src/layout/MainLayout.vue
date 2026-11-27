@@ -23,110 +23,106 @@
         class="sider-menu"
         @click="handleMenuClick"
       >
-        <!-- 工作台（首页 /home） -->
-        <a-menu-item key="/home">
-          <template #icon><home-outlined /></template>
-          <span>工作台</span>
-        </a-menu-item>
+        <!-- ============ 前台业务菜单 ============ -->
+        <template v-if="!isAdminArea">
+          <!-- 工作台（首页 /home） -->
+          <a-menu-item key="/home">
+            <template #icon><home-outlined /></template>
+            <span>工作台</span>
+          </a-menu-item>
 
-        <!-- 企业资源 -->
-        <a-menu-item key="/resource">
-          <template #icon><database-outlined /></template>
-          <span>企业资源</span>
-        </a-menu-item>
+          <!-- 企业资源 -->
+          <a-menu-item key="/resource">
+            <template #icon><database-outlined /></template>
+            <span>企业资源</span>
+          </a-menu-item>
 
-        <!-- 系列/型号 -->
-        <a-menu-item key="/product">
-          <template #icon><appstore-outlined /></template>
-          <span>系列/型号</span>
-        </a-menu-item>
+          <!-- 系列/型号 -->
+          <a-menu-item key="/product">
+            <template #icon><appstore-outlined /></template>
+            <span>系列/型号</span>
+          </a-menu-item>
 
-        <!-- 数模转换（2026-10-26 迁走）：不再占主导航一项。
-             队列与服务配置是同一条链路的两个视角，已合并到
-             「业务配置 → 轻量化转换」的两个页签里（见 BusinessConfig.vue）；
-             旧链接 /cad/center 由路由重定向到那里，书签不会失效。 -->
+          <!-- 变更控制 -->
+          <a-menu-item key="/change">
+            <template #icon><branches-outlined /></template>
+            <span>变更控制</span>
+          </a-menu-item>
 
-        <!-- 变更控制 -->
-        <a-menu-item key="/change">
-          <template #icon><branches-outlined /></template>
-          <span>变更控制</span>
-        </a-menu-item>
+          <!-- 持续改进 -->
+          <a-menu-item key="/improve">
+            <template #icon><rise-outlined /></template>
+            <span>持续改进</span>
+          </a-menu-item>
 
-        <!-- 持续改进 -->
-        <a-menu-item key="/improve">
-          <template #icon><rise-outlined /></template>
-          <span>持续改进</span>
-        </a-menu-item>
+          <!-- 分类管理（仅租户管理员可见） -->
+          <a-menu-item key="/system/classifications" v-if="isTenantAdmin">
+            <template #icon><folder-outlined /></template>
+            <span>分类管理</span>
+          </a-menu-item>
 
-        <!-- 分类管理（仅租户管理员可见） -->
-        <a-menu-item key="/system/classifications" v-if="isTenantAdmin">
-          <template #icon><folder-outlined /></template>
-          <span>分类管理</span>
-        </a-menu-item>
+          <!-- MPN 厂商（能力开关控制，见 script useCapabilities） -->
+          <a-menu-item key="/master-data" v-if="hasMpn">
+            <template #icon><team-outlined /></template>
+            <span>MPN 厂商</span>
+          </a-menu-item>
 
-        <!-- MPN 厂商：制造商 / 供应商名录 —— MPN 管理的基础字典（先建字典，再到件上挂 AML/AVL）。
-             显示名与内部标识（key / 路由 path: master-data）是两回事，与本项目其它处同惯例
-             （如 path: resource 显示「企业资源」）。
-             2026-10-11 用户定名：「MPN 数据」→「MPN 厂商」（菜单 / 面包屑 / 标签页 / 页面标题四处同改）。
-             显隐与「企业资源 → MPN 库」同一开关（MPN_MANAGEMENT）：能力关掉，菜单与页签一起消失 -->
-        <a-menu-item key="/master-data" v-if="hasMpn">
-          <template #icon><team-outlined /></template>
-          <span>MPN 厂商</span>
-        </a-menu-item>
+          <!-- 工作流：前台只放任务中心（待办与办理） -->
+          <a-sub-menu key="workflow">
+            <template #icon><apartment-outlined /></template>
+            <template #title>工作流</template>
+            <a-menu-item key="/workflow/task">任务中心</a-menu-item>
+          </a-sub-menu>
+        </template>
 
-        <!-- 业务配置（仅租户管理员可见） -->
-        <a-menu-item key="/org/config" v-if="isTenantAdmin">
-          <template #icon><setting-outlined /></template>
-          <span>业务配置</span>
-        </a-menu-item>
+        <!-- ============ 管理后台菜单 ============ -->
+        <template v-else>
+          <!-- 业务配置（仅租户管理员可见） -->
+          <a-menu-item key="/org/config" v-if="isTenantAdmin">
+            <template #icon><setting-outlined /></template>
+            <span>业务配置</span>
+          </a-menu-item>
 
-        <!-- 企业组织（仅 ADMIN/平台管理员可见） -->
-        <a-sub-menu key="org" v-if="isTenantAdmin">
-          <template #icon><team-outlined /></template>
-          <template #title>企业组织</template>
-          <a-menu-item key="/org/info">企业信息</a-menu-item>
-          <a-menu-item key="/org/dept">部门架构</a-menu-item>
-          <a-menu-item key="/org/users">用户管理</a-menu-item>
-          <a-menu-item key="/org/roles">角色定义</a-menu-item>
-          <a-menu-item key="/org/admins">角色成员</a-menu-item>
-          <!-- 企业公告：与通知中心同一组件（只显示 ANNOUNCEMENT），管理员可在此发布 -->
-          <a-menu-item key="/org/announcements">企业公告</a-menu-item>
-        </a-sub-menu>
+          <!-- 企业组织（仅 ADMIN/平台管理员可见） -->
+          <a-sub-menu key="org" v-if="isTenantAdmin">
+            <template #icon><team-outlined /></template>
+            <template #title>企业组织</template>
+            <a-menu-item key="/org/info">企业信息</a-menu-item>
+            <a-menu-item key="/org/dept">部门架构</a-menu-item>
+            <a-menu-item key="/org/users">用户管理</a-menu-item>
+            <a-menu-item key="/org/roles">角色定义</a-menu-item>
+            <a-menu-item key="/org/admins">角色成员</a-menu-item>
+            <!-- 企业公告：与通知中心同一组件（只显示 ANNOUNCEMENT），管理员可在此发布 -->
+            <a-menu-item key="/org/announcements">企业公告</a-menu-item>
+          </a-sub-menu>
 
-        <!-- 工作流 -->
-        <a-sub-menu key="workflow">
-          <template #icon><apartment-outlined /></template>
-          <template #title>工作流</template>
-          <a-menu-item key="/workflow/task">任务中心</a-menu-item>
-          <!-- 流程监控（仅租户管理员可见，2026-10-29 用户要求）：
-               这一页是**全公司**的流程实例清单，带挂起 / 终止 / 删除 —— 属于管理动作。
-               普通成员看自己的待办去「任务中心」，跟进自己参与的流程用业务对象上的
-               「关联流程」或评审行的「查看流程」（那条路径不受此限制）。 -->
-          <a-menu-item key="/workflow/monitor" v-if="isTenantAdmin">流程监控</a-menu-item>
-          <!-- 流程清单（仅租户管理员可见，2026-10-26 用户要求）：
-               这一页是**流程模板的设计与部署**入口（新建 / 复制 / 启停 / 删除 / 部署），
-               属于企业级方法论配置，不是普通成员的日常操作 —— 与「业务配置」同级。 -->
-          <a-menu-item key="/workflow/design" v-if="isTenantAdmin">流程清单</a-menu-item>
-        </a-sub-menu>
+          <!-- 工作流管理：流程模板设计与全局实例监控（管理动作，不放前台） -->
+          <a-sub-menu key="workflow-admin" v-if="isTenantAdmin">
+            <template #icon><apartment-outlined /></template>
+            <template #title>工作流管理</template>
+            <a-menu-item key="/workflow/monitor">流程监控</a-menu-item>
+            <a-menu-item key="/workflow/design">流程清单</a-menu-item>
+          </a-sub-menu>
 
-        <!-- 操作日志（所有登录用户可见） -->
-        <a-menu-item key="/log">
-          <template #icon><file-text-outlined /></template>
-          <span>操作日志</span>
-        </a-menu-item>
+          <!-- 操作日志 -->
+          <a-menu-item key="/log">
+            <template #icon><file-text-outlined /></template>
+            <span>操作日志</span>
+          </a-menu-item>
 
-        <!-- 系统配置（仅平台管理员可见） -->
-        <a-sub-menu key="system" v-if="isPlatformAdmin">
-          <template #icon><setting-outlined /></template>
-          <template #title>系统配置</template>
-          <a-menu-item key="/system/basic">业务配置</a-menu-item>
-          <a-menu-item key="/system/storage">文件存储</a-menu-item>
-          <a-menu-item key="/system/security">安全策略</a-menu-item>
-          <a-menu-item key="/system/tenants">租户审核</a-menu-item>
-          <a-menu-item key="/system/industry-packs">行业包</a-menu-item>
-          <!-- 问题反馈：各租户用户在页脚提交的反馈，平台管理员统一查看并回复 -->
-          <a-menu-item key="/system/feedback">问题反馈</a-menu-item>
-        </a-sub-menu>
+          <!-- 系统配置（仅平台管理员可见） -->
+          <a-sub-menu key="system" v-if="isPlatformAdmin">
+            <template #icon><setting-outlined /></template>
+            <template #title>系统配置</template>
+            <a-menu-item key="/system/basic">业务配置</a-menu-item>
+            <a-menu-item key="/system/storage">文件存储</a-menu-item>
+            <a-menu-item key="/system/security">安全策略</a-menu-item>
+            <a-menu-item key="/system/tenants">租户审核</a-menu-item>
+            <a-menu-item key="/system/industry-packs">行业包</a-menu-item>
+            <!-- 问题反馈：各租户用户在页脚提交的反馈，平台管理员统一查看并回复 -->
+            <a-menu-item key="/system/feedback">问题反馈</a-menu-item>
+          </a-sub-menu>
+        </template>
       </a-menu>
 
       <!-- 租户标识（企业标识，如 CKAI-TECH）：名称放 tooltip，侧栏放不下全称 -->
@@ -182,7 +178,7 @@
         <div class="header-right">
           <!-- 前台 / 管理后台一键切换：同一个网址、同一个账号，不用换登录 -->
           <a-button
-            v-if="isPlatformAdmin"
+            v-if="isTenantAdmin"
             class="admin-switch-btn"
             size="small"
             @click="goAdminArea"
@@ -384,12 +380,12 @@ const isPlatformAdmin = computed(() => {
   return userStore.roles && userStore.roles.includes('PLATFORM_ADMIN')
 })
 
-/** 当前是否在管理后台区域（系统配置 / 企业组织）—— 顶栏按钮据此在「管理后台 / 返回前台」间切换 */
-const isAdminArea = computed(() => /^\/(system|org)\//.test(route.path))
+/** 当前是否在管理后台区域（路由 meta.admin 标记）—— 侧边栏据此显示两套菜单 */
+const isAdminArea = computed(() => route.meta?.admin === true)
 
 /** 前台 ⇄ 管理后台切换 */
 const goAdminArea = () => {
-  router.push(isAdminArea.value ? '/home' : '/system/basic')
+  router.push(isAdminArea.value ? '/home' : '/admin')
 }
 
 /** 是否为租户管理员（TENANT_ADMIN/ADMIN 角色或平台管理员） */
@@ -420,6 +416,7 @@ watch(() => route.path, (path) => {
   if (path.startsWith('/org/')) openKeys.value = ['org']
   else if (path.startsWith('/system/classifications')) openKeys.value = []
   else if (path.startsWith('/system/')) openKeys.value = ['system']
+  else if (path.startsWith('/workflow/design') || path.startsWith('/workflow/monitor')) openKeys.value = ['workflow-admin']
   else if (path.startsWith('/workflow/')) openKeys.value = ['workflow']
   else openKeys.value = []
 }, { immediate: true })
