@@ -1,0 +1,82 @@
+# ===== Maven =====
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+
+# ===== IDE =====
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.settings/
+.project
+.classpath
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+
+# ===== Logs =====
+logs/
+*.log
+*.err
+
+# ===== Uploads & Generated =====
+uploads/
+generated-images/
+
+# ===== Environment =====
+application-local.yml
+application-dev.yml
+application-prod.yml
+
+# ===== Node (frontend) =====
+frontend/node_modules/
+frontend/dist/
+frontend/dist-*/
+frontend/.env.local
+
+# ===== 本地部署配置（端口 / 数据库口令，不进仓库）=====
+.env
+
+# ===== AI/IDE Tools (不进开源仓库) =====
+.codebuddy/
+.playwright-cli/
+.workbuddy/
+
+# ===== Docs =====
+docs/
+
+# ===== 调试 / 探索产物（不进开源仓库） =====
+debug-*.png
+*-probe*.xml
+*_state.png
+anchor-check.png
+design.png
+.start-backend.cmd
+playwright-report/
+test-results/
+backup-*.sql
+
+# 浏览器工具（Playwright 等）导出的页面 aria 快照，形如 login.yaml / home.yaml，
+# 属调试产物。只作用于仓库根目录，不影响 src/main/resources 下的应用配置。
+/*.yaml
+
+# 行业包：暂时全部纳入版本库（含商业交付包），后续如需恢复屏蔽取消以下注释即可。
+# 屏蔽规则（原）：
+#   src/main/resources/industry-packs/*
+#   !src/main/resources/industry-packs/platform-base/
+# 与各包 pack.json 的 "license" 字段一一对应：OPEN_SOURCE 随仓库、BUSINESS 走商务交付。
+# 注意两点：
+#   ① 被忽略的包仍在磁盘上 —— 本地开发与构建照常可用（会照常拷进 target/classes）；
+#   ② 新克隆的仓库只有 platform-base；商业包应通过外部包目录投放（plm.industry-pack.dir 配置），
+#      不改 jar 即可安装。
+
+# ===== 临时文件 =====
+.tmp/
+.tmp-chrome/
+tmp_*.sql
+after-login.png
+*.log.bak
+frontend/vitest-out.txt
