@@ -49,8 +49,8 @@
             <span>变更控制</span>
           </a-menu-item>
 
-          <!-- 持续改进 -->
-          <a-menu-item key="/improve">
+          <!-- 持续改进（受 ISSUE_MANAGEMENT 能力控制，一期裁剪关闭） -->
+          <a-menu-item key="/improve" v-if="has('ISSUE_MANAGEMENT')">
             <template #icon><rise-outlined /></template>
             <span>持续改进</span>
           </a-menu-item>
@@ -117,7 +117,6 @@
             <a-menu-item key="/system/basic">业务配置</a-menu-item>
             <a-menu-item key="/system/storage">文件存储</a-menu-item>
             <a-menu-item key="/system/security">安全策略</a-menu-item>
-            <a-menu-item key="/system/tenants">租户审核</a-menu-item>
             <a-menu-item key="/system/industry-packs">行业包</a-menu-item>
             <!-- 问题反馈：各租户用户在页脚提交的反馈，平台管理员统一查看并回复 -->
             <a-menu-item key="/system/feedback">问题反馈</a-menu-item>
@@ -186,9 +185,6 @@
             <setting-outlined />
             {{ isAdminArea ? '返回前台' : '管理后台' }}
           </a-button>
-
-          <!-- 津达PLM 助手：用聊天的方式查系统数据（工具以当前用户权限执行） -->
-          <AiAssistant />
 
           <!--
             最新消息滚动条：不点开铃铛也能看到"有什么新消息"。
@@ -320,7 +316,6 @@ import {
   notifLink, notifRelativeTime, NOTIF_CHANGED_EVENT,
   notifTickerText, notifTickerTooltip, notifTickerShouldScroll,
 } from '@/utils/notifications'
-import AiAssistant from '@/components/AiAssistant.vue'
 import FeedbackModal from '@/components/FeedbackModal.vue'
 import AppInfoModal from '@/components/AppInfoModal.vue'
 import { recordLogout } from '@/composables/useActivity'
