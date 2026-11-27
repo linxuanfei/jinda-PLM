@@ -245,7 +245,7 @@
 
 <script setup>
 import { computed, h, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   UserOutlined,
   ApartmentOutlined, LayoutOutlined, AppstoreOutlined, GithubOutlined
@@ -259,7 +259,18 @@ import { recordLogin } from '@/composables/useActivity'
 import { resetOnboardingState } from '@/router'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
+
+/**
+ * 登录成功后跳转：优先回到被守卫拦下前的目标页（?redirect=...），否则进工作台。
+ * 只接受站内路径，避免被外部链接利用。
+ */
+const goAfterLogin = () => {
+  const target = route.query.redirect
+  const safe = typeof target === 'string' && target.startsWith('/') && !target.startsWith('//')
+  router.replace(safe ? target : '/home')
+}
 
 /** 版本号：构建期由 vite.config.js 的 define 注入（取 git 最新 tag，与 GitHub tag 对齐） */
 const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.3.6'
@@ -327,7 +338,7 @@ const handleLogin = async () => {
       resetOnboardingState()
       message.success(`欢迎回来，${res.data.displayName || res.data.username}`)
       recordLogin(res.data.username)
-      setTimeout(() => router.replace('/home'), 600)
+      setTimeout(goAfterLogin, 600)
     } else if (isTenantBlocked(res)) {
       tenantBlockMessage.value = res.message || '您的企业尚未通过平台审核'
     } else {
@@ -368,7 +379,7 @@ const handleDemoEnter = async (silent = false) => {
       resetOnboardingState()
       if (!silent) message.success(`欢迎进入演示环境，${res.data.displayName || res.data.username}`)
       recordLogin(res.data.username)
-      setTimeout(() => router.replace('/home'), silent ? 100 : 300)
+      setTimeout(goAfterLogin, silent ? 100 : 300)
     } else if (isTenantBlocked(res)) {
       tenantBlockMessage.value = res.message || '演示环境暂时不可用'
     } else if (!silent) {

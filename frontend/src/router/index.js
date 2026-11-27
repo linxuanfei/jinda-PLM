@@ -429,7 +429,8 @@ router.beforeEach(async (to, from, next) => {
       userStore.clearLogin()
       verified = true
       if (to.path !== '/login') {
-        next('/login')
+        // 带上原目标：登录（含自动登录）成功后跳回去，深链接/书签不会丢
+        next({ path: '/login', query: { redirect: to.fullPath } })
         return
       }
       next()
@@ -441,7 +442,7 @@ router.beforeEach(async (to, from, next) => {
   const storeToken = localStorage.getItem('token')
   // 未登录 → 非登录页则重定向
   if (to.path !== '/login' && !storeToken) {
-    next('/login')
+    next({ path: '/login', query: { redirect: to.fullPath } })
     return
   }
   // 已登录 → 登录页则重定向首页

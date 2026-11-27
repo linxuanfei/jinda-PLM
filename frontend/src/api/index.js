@@ -49,7 +49,12 @@ request.interceptors.response.use(
         localStorage.removeItem('token')
         localStorage.removeItem('tokenExpireAt')
         localStorage.removeItem('user')
-        window.location.replace('/login')
+        // 带上当前页地址：登录（含自动登录）后跳回原页面。
+        // 不带它的话，从深链接/书签进来永远被丢回工作台 —— 后台地址"打不开"的根因。
+        const here = window.location.pathname + window.location.search + window.location.hash
+        if (window.location.pathname !== '/login') {
+          window.location.replace('/login?redirect=' + encodeURIComponent(here))
+        }
         return Promise.reject(error)
       }
       message.error(data?.message || `服务器错误 (${status})`)
