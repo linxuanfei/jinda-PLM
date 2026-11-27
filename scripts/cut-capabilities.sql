@@ -15,9 +15,7 @@ WHERE tenant_oid = (SELECT tenant_oid FROM ck_user WHERE username = 'demo')
     'MPN_MANAGEMENT',        -- 供应商 / MPN（二期）
     'COMPONENT_MANAGEMENT',  -- 元器件资源库（二期）
     'STD_PART_LIBRARY',      -- 标准件库（二期）
-    'DELIVERABLE_MANAGEMENT',-- 交付物管理（二期，阶段门配套）
-    'GATE_REVIEW',           -- 阶段门与评审（二期）
-    'RULE_ENGINE',           -- 检查规则（二期，阶段门配套）
+    -- 注：DELIVERABLE_MANAGEMENT / GATE_REVIEW / RULE_ENGINE 已提前到一期（立项与阶段评审必需），不再关闭
     'GEN_PART_QUALIFY',      -- 通用件认定（暂不用）
     'METRIC_MANAGEMENT',     -- 指标管理（暂不用）
     'DASHBOARD',             -- 驾驶舱（暂不用）

@@ -62,12 +62,11 @@
             <span>MPN 厂商</span>
           </a-menu-item>
 
-          <!-- 工作流：前台只放任务中心（待办与办理） -->
-          <a-sub-menu key="workflow">
+          <!-- 待办审批：审批任务中心（一级入口，日常审批从这里进） -->
+          <a-menu-item key="/workflow/task">
             <template #icon><apartment-outlined /></template>
-            <template #title>工作流</template>
-            <a-menu-item key="/workflow/task">任务中心</a-menu-item>
-          </a-sub-menu>
+            <span>待办审批</span>
+          </a-menu-item>
         </template>
 
         <!-- ============ 管理后台菜单 ============ -->
