@@ -55,12 +55,7 @@
             <span>持续改进</span>
           </a-menu-item>
 
-          <!-- 分类管理（仅租户管理员可见） -->
-          <a-menu-item key="/system/classifications" v-if="isTenantAdmin">
-            <template #icon><folder-outlined /></template>
-            <span>分类管理</span>
-          </a-menu-item>
-
+          <!-- 分类管理：二期（物料分类体系细化）再上，入口关闭 -->
           <!-- MPN 厂商（能力开关控制，见 script useCapabilities） -->
           <a-menu-item key="/master-data" v-if="hasMpn">
             <template #icon><team-outlined /></template>
@@ -117,7 +112,6 @@
             <a-menu-item key="/system/basic">业务配置</a-menu-item>
             <a-menu-item key="/system/storage">文件存储</a-menu-item>
             <a-menu-item key="/system/security">安全策略</a-menu-item>
-            <a-menu-item key="/system/industry-packs">行业包</a-menu-item>
             <!-- 问题反馈：各租户用户在页脚提交的反馈，平台管理员统一查看并回复 -->
             <a-menu-item key="/system/feedback">问题反馈</a-menu-item>
           </a-sub-menu>

@@ -157,7 +157,8 @@ import { getOnboardingState } from '@/api'
 // ---- 模块定义 ----
 const modules = [
   // 方法论排在最前：企业先定「按什么方法论干活」，再谈模型 / 生命周期等基础配置
-  { key: 'stagetemplate', label: '方法论配置', icon: RocketOutlined,    desc: '方法论内容：研发阶段 / 交付件 / 阶段门 / 评审 / 检查规则 / 问题类型 / 指标 / 驾驶舱，八类按页签组织。由行业包按企业所选方法论装入企业一份，可在此裁剪（含停用）—— 导航项按实际导入的方法论显名（如 IPD 方法论）' },
+  // 【一期裁剪：二期/暂不用，入口关闭】
+  // { key: 'stagetemplate', label: '方法论配置', icon: RocketOutlined,    desc: '方法论内容：研发阶段 / 交付件 / 阶段门 / 评审 / 检查规则 / 问题类型 / 指标 / 驾驶舱，八类按页签组织。由行业包按企业所选方法论装入企业一份，可在此裁剪（含停用）—— 导航项按实际导入的方法论显名（如 IPD 方法论）' },
   { key: 'datamodel',  label: '模型定义',     icon: ClusterOutlined,    desc: '业务对象建模、属性定义、IBA 软属性扩展与关系映射' },
   { key: 'lifecycle',  label: '生命周期',     icon: RetweetOutlined,    desc: '定义对象生命周期阶段、状态与流转规则，含审批流程集成' },
   { key: 'view',       label: '视图定义',     icon: EyeOutlined,        desc: '按业务角色定义数据视图，控制字段可见性与布局切换' },
@@ -168,9 +169,12 @@ const modules = [
   { key: 'dict',       label: '数据字典',     icon: BookOutlined,       desc: '枚举值、代码表与标准化参考数据集中维护' },
   { key: 'unit',       label: '单位配置',     icon: CompassOutlined,    desc: '计量单位体系定义，含量纲类型、SI 标准、换算系数与偏移量' },
   // 与资源库相关的配置统一收在「资源库配置」里，按页签分（分类绑定 / 通用件阈值…），不再各占一个导航项
-  { key: 'componentlib', label: '资源库配置', icon: ApiOutlined,       desc: '资源库相关配置：分类根节点绑定（元器件库/标准件库/通用件库）、通用件阈值与认定流程等，按页签组织' },
-  { key: 'cad',        label: 'CAD 集成',     icon: ToolOutlined,       desc: 'AutoCAD / SolidWorks / CATIA 设计工具连接与数据同步配置' },
-  { key: 'lightweight',label: '轻量化转换',   icon: ThunderboltOutlined,desc: '数模转换队列（排队位次 / 当前阶段 / 失败原因）与转换服务对接配置（地址、超时、回调令牌、看门狗），按页签组织' },
+  // 【一期裁剪：二期/暂不用，入口关闭】
+  // { key: 'componentlib', label: '资源库配置', icon: ApiOutlined,       desc: '资源库相关配置：分类根节点绑定（元器件库/标准件库/通用件库）、通用件阈值与认定流程等，按页签组织' },
+  // 【一期裁剪：二期/暂不用，入口关闭】
+  // { key: 'cad',        label: 'CAD 集成',     icon: ToolOutlined,       desc: 'AutoCAD / SolidWorks / CATIA 设计工具连接与数据同步配置' },
+  // 【一期裁剪：二期/暂不用，入口关闭】
+  // { key: 'lightweight',label: '轻量化转换',   icon: ThunderboltOutlined,desc: '数模转换队列（排队位次 / 当前阶段 / 失败原因）与转换服务对接配置（地址、超时、回调令牌、看门狗），按页签组织' },
 ]
 
 const userStore = useUserStore()
