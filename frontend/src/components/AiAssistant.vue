@@ -1,15 +1,15 @@
 <template>
   <div class="ai-entry">
     <!-- 顶栏入口：一个小胶囊，和铃铛/滚动条同一排 -->
-    <a-tooltip title="CK-PLM 助手：用聊天的方式查系统里的数据">
+    <a-tooltip title="津达PLM 助手：用聊天的方式查系统里的数据">
       <div class="ai-pill" @click="open">
         <ThunderboltOutlined class="ai-pill-icon" />
-        <span class="ai-pill-text">CK-PLM 助手</span>
+        <span class="ai-pill-text">津达PLM 助手</span>
       </div>
     </a-tooltip>
 
     <!-- 560：回答常是"结论 + 分点 + 编码"，440 会把它们挤成一小条、来回折行 -->
-    <a-drawer v-model:visible="visible" title="CK-PLM 助手" placement="right" :width="560" class="ai-drawer">
+    <a-drawer v-model:visible="visible" title="津达PLM 助手" placement="right" :width="560" class="ai-drawer">
       <template #extra>
         <a-space>
           <!-- 后端配了多个模型才给下拉：只有一个还摆个选择器，反倒让人以为"是不是没配全" -->

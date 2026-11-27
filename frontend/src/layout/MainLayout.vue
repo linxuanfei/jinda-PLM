@@ -11,7 +11,7 @@
       <!-- Logo 区域 -->
       <div class="sider-logo" @click="goHome">
         <img src="@/assets/logo-icon.png" alt="logo" class="logo-img" />
-        <span v-show="!collapsed" class="logo-text">乘恺科技&copy;</span>
+        <span v-show="!collapsed" class="logo-text">津达PLM&copy;</span>
       </div>
 
       <!-- 导航菜单 -->
@@ -258,7 +258,7 @@
                   <setting-outlined /> 个人设置
                 </a-menu-item>
                 <a-menu-item key="about">
-                  <info-circle-outlined /> 关于 CK-PLM
+                  <info-circle-outlined /> 关于 津达PLM
                 </a-menu-item>
                 <a-menu-item key="help">
                   <question-circle-outlined /> 使用说明
@@ -280,7 +280,7 @@
 
       <!-- 版权声明 + 问题反馈入口（平台管理员不提交反馈，只在「系统配置 → 问题反馈」里回复） -->
       <a-layout-footer class="layout-footer">
-        <span>© 2026 - 2029 乘恺科技 · 保留所有权利</span>
+        <span>© 2026 津达电子 · 保留所有权利</span>
         <a-button
           v-if="!isPlatformAdmin"
           type="link"
@@ -693,6 +693,7 @@ async function handleUserMenu({ key }) {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
+  border-radius: 8px;
 }
 
 .logo-text {

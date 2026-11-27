@@ -387,7 +387,7 @@ async function guardOnboarding(to, from, next) {
 
 /* 路由守卫 —— 首次进入时用后端 verify 接口校验 localStorage token */
 router.beforeEach(async (to, from, next) => {
-  document.title = (to.meta.title || '乘恺科技 PLM') + ' - CK-PLM Platform'
+  document.title = (to.meta.title || '津达PLM') + ' - 津达电子'
 
   // 行业初始化引导：未完成先引导，再谈用系统（登录页除外）
   if (to.path !== '/login') {

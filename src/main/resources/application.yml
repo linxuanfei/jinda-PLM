@@ -3,7 +3,7 @@ server:
 
 spring:
   application:
-    name: CK-PLM
+    name: jinda-plm
   jackson:
     default-property-inclusion: always
   datasource:

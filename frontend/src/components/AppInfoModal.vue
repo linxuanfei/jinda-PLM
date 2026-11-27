@@ -1,37 +1,30 @@
 <template>
   <a-modal
     :open="open"
-    title="关于 CK-PLM"
+    title="关于 津达PLM"
     :width="'min(720px, 94vw)'"
     :footer="null"
     :body-style="{ maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' }"
     @cancel="close"
   >
     <div class="about-head">
-      <div class="about-logo">CK</div>
+      <div class="about-logo">津达</div>
       <div class="about-title">
         <div class="about-name">
-          CK-PLM
+          津达PLM
           <a-tag color="green" class="about-ver">v{{ appVersion }}</a-tag>
         </div>
-        <div class="about-sub">开源产品生命周期管理系统 · Open Source PLM</div>
+        <div class="about-sub">产品生命周期管理系统</div>
       </div>
     </div>
 
     <a-descriptions :column="1" size="small" bordered class="about-desc">
-      <a-descriptions-item label="许可协议">Apache-2.0（源码开放，可商用、可二次开发）</a-descriptions-item>
+      <a-descriptions-item label="许可协议">Apache-2.0 开源底座深度定制</a-descriptions-item>
       <a-descriptions-item label="技术栈">
         Spring Boot 3 · Vue 3 · PostgreSQL · MyBatis · Flowable 7 / BPMN 2.0
       </a-descriptions-item>
-      <a-descriptions-item label="社区站点">
-        <a href="https://ckai-tech.group" target="_blank" rel="noopener noreferrer">ckai-tech.group</a>
-      </a-descriptions-item>
-      <a-descriptions-item label="源码仓库">
-        <a href="https://github.com/kiweenhu/ck-plm" target="_blank" rel="noopener noreferrer">
-          github.com/kiweenhu/ck-plm
-        </a>
-      </a-descriptions-item>
-      <a-descriptions-item label="版权">© 2026 - 2029 深圳市乘恺科技有限公司</a-descriptions-item>
+      <a-descriptions-item label="技术支持">津达电子信息化部</a-descriptions-item>
+      <a-descriptions-item label="版权">© 2026 津达电子</a-descriptions-item>
     </a-descriptions>
 
     <p class="about-tip">使用说明与操作手册见用户菜单 →「使用说明」。</p>

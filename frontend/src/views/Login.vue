@@ -25,13 +25,13 @@
     <!-- 品牌头部 -->
     <div class="brand-header">
       <div class="system-logo">
-        <img src="@/assets/logo-icon.png" alt="CK-PLM" width="48" height="48" />
+        <img src="@/assets/logo-icon.png" alt="津达PLM" width="48" height="48" />
       </div>
       <div class="title-row">
-        <h1 class="system-title">CK-PLM</h1>
-        <span class="oss-badge">OPEN SOURCE</span>
+        <h1 class="system-title">津达PLM</h1>
+        <span class="oss-badge">JINDA PLM</span>
       </div>
-      <p class="system-subtitle">开源产品生命周期管理系统</p>
+      <p class="system-subtitle">产品生命周期管理系统</p>
     </div>
 
     <!-- 主体双栏：登录表单 + PLM能力卡片 -->
@@ -215,7 +215,7 @@
         标题写给"还没进来的人"看 —— 登录页不是产品手册，不说「关键特性」，而是回答选型时的第一问。
       -->
       <div class="plm-capability-card">
-        <h3 class="capability-title">为什么选择 CK-PLM</h3>
+        <h3 class="capability-title">为什么选择津达PLM</h3>
 
         <div class="tech-tags">
           <span class="tech-tag spring">Spring Boot 3</span>
@@ -246,14 +246,9 @@
         </div>
 
         <div class="capability-footer">
-          <a href="https://github.com" target="_blank" class="oss-link">
-            <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
-              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
-            </svg>
-            查看源代码
-          </a>
+          <span class="oss-link">津达电子</span>
           <span class="oss-link-divider">|</span>
-          <span class="oss-link">Apache-2.0</span>
+          <span class="oss-link">产品生命周期管理平台</span>
           <span class="oss-link-divider">|</span>
           <span class="oss-link">v{{ appVersion }}</span>
         </div>
@@ -262,7 +257,7 @@
 
     <!-- 底部 -->
     <div class="login-footer">
-      <span>深圳市乘恺科技有限公司 2026~2029</span>
+      <span>津达电子 © 2026</span>
     </div>
   </div>
 </template>
@@ -298,7 +293,7 @@ const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0
  *   4. 零改表扩展 —— 传统 PLM 加字段/改页面要走二开和升级合并，CK-PLM 用低代码设计器 + IBA 直接搞定
  */
 const capabilities = [
-  { icon: GithubOutlined, color: '#4ade80', name: '真开源 · Apache-2.0', hint: '源码 100% 开放 · 告别闭源黑盒与天价 License' },
+  { icon: GithubOutlined, color: '#4ade80', name: '成熟底座 · 自主可控', hint: '基于开源内核深度定制 · 源码自有、持续演进' },
   { icon: AppstoreOutlined, color: '#f9a03f', name: '内置研发域管理体系与流程', hint: '智能硬件（IPD）· 汽车（APQP）· 军工（构型管理）等' },
   { icon: ApartmentOutlined, color: '#22d3ee', name: '多专业域与类型继承', hint: '产品、架构、电子、结构、电气、软件 6 大业务域对象 · 软类型树 · 新品类零代码接入', isNew: true },
   { icon: LayoutOutlined, color: '#a78bfa', name: '零改表低代码扩展', hint: '页面设计器编排列表/表单/详情 · IBA 扩展属性即配即用', isNew: true }
@@ -595,6 +590,7 @@ const handleRegister = async () => {
 .brand-header { position: relative; z-index: 10; text-align: center; margin-bottom: 32px; animation: brandIn 0.6s ease-out; }
 @keyframes brandIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
 .system-logo { margin-bottom: 10px; display: inline-block; filter: drop-shadow(0 0 16px rgba(0,212,255,0.3)); animation: logoGlow 3s ease-in-out infinite; }
+.system-logo img { border-radius: 12px; }
 @keyframes logoGlow {
   0%, 100% { filter: drop-shadow(0 0 16px rgba(0,212,255,0.3)); }
   50% { filter: drop-shadow(0 0 28px rgba(0,212,255,0.6)); }
