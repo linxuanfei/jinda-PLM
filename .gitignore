@@ -46,7 +46,7 @@ frontend/.env.local
 .workbuddy/
 
 # ===== Docs =====
-docs/
+# docs/ 改为纳入版本管理（本项目的需求、分析、配置文档）
 
 # ===== 调试 / 探索产物（不进开源仓库） =====
 debug-*.png
