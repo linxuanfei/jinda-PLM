@@ -50,12 +50,17 @@
           </a-menu-item>
 
           <!-- 持续改进（受 ISSUE_MANAGEMENT 能力控制，一期裁剪关闭） -->
-          <a-menu-item key="/improve" v-if="has('ISSUE_MANAGEMENT')">
+          <a-menu-item key="/improve">
             <template #icon><rise-outlined /></template>
             <span>持续改进</span>
           </a-menu-item>
 
-          <!-- 分类管理：二期（物料分类体系细化）再上，入口关闭 -->
+          <!-- 分类管理（仅租户管理员可见） -->
+          <a-menu-item key="/system/classifications" v-if="isTenantAdmin">
+            <template #icon><folder-outlined /></template>
+            <span>分类管理</span>
+          </a-menu-item>
+
           <!-- MPN 厂商（能力开关控制，见 script useCapabilities） -->
           <a-menu-item key="/master-data" v-if="hasMpn">
             <template #icon><team-outlined /></template>
@@ -111,6 +116,8 @@
             <a-menu-item key="/system/basic">业务配置</a-menu-item>
             <a-menu-item key="/system/storage">文件存储</a-menu-item>
             <a-menu-item key="/system/security">安全策略</a-menu-item>
+            <a-menu-item key="/system/tenants">租户审核</a-menu-item>
+            <a-menu-item key="/system/industry-packs">行业包</a-menu-item>
             <!-- 问题反馈：各租户用户在页脚提交的反馈，平台管理员统一查看并回复 -->
             <a-menu-item key="/system/feedback">问题反馈</a-menu-item>
           </a-sub-menu>
@@ -179,8 +186,11 @@
             {{ isAdminArea ? '返回前台' : '管理后台' }}
           </a-button>
 
+          <!-- 津达PLM 助手：用聊天的方式查系统数据（工具以当前用户权限执行） -->
+          <AiAssistant />
+
           <!--
-            最新消息滚动条：不点开铃铛也能看到"有什么新消息"。
+            最新消息滚动条：不点开铃铛也能看到"有什么新消息"。 
             显示「标题：正文摘要」——只给标题的话，"系统升级公告"这种标题看不出到底说了什么。
             **只放未读且 6 小时以内的**（见 utils/notifications 的 isTickerItem）：
             过期的公告一直滚到被点开为止，会盖住真正的新消息。
@@ -303,6 +313,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { message } from 'ant-design-vue'
+import AiAssistant from '@/components/AiAssistant.vue'
 import { logout, getUnreadCount, getNotifications, markNotifRead, markAllNotifRead, getCurrentTenant, globalSearch } from '@/api'
 // 通知的"点了去哪"和相对时间与通知中心共用一份，避免两处各写一套后行为不一致
 import {
