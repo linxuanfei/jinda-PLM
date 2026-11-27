@@ -37,7 +37,7 @@
     <!-- 主体双栏：登录表单 + PLM能力卡片 -->
     <div class="content-area">
       <!-- 登录卡片 -->
-      <div class="login-card" v-if="!isRegistering">
+      <div class="login-card" v-if="!isRegistering && !autoLoggingIn">
         <div class="card-border-glow"></div>
         <h2 class="login-card-title">登录</h2>
 
@@ -90,35 +90,16 @@
           并把用户引向社区贡献者 —— toast 三秒就没了，用户来不及照着提示去联系人。
           平时也常驻，遇到审核或接入问题随时能找到人；二维码可点开看大图再扫。
         -->
-        <div class="community-support" :class="{ 'is-blocked': tenantBlockMessage }">
-          <a-image
-            class="community-qr"
-            :src="communityWechatQr"
-            :width="tenantBlockMessage ? 80 : 44"
-            :height="tenantBlockMessage ? 80 : 44"
-            alt="社区微信二维码"
-          />
-          <div class="community-text">
-            <p class="community-title">
-              {{ tenantBlockMessage ? tenantBlockTitle : '企业审核遇到问题？' }}
-            </p>
-            <p class="community-desc">
-              {{ tenantBlockMessage || '点击二维码，添加社区贡献者微信协助处理企业审核与接入问题' }}
-            </p>
-            <p v-if="tenantBlockMessage" class="community-action">
-              扫码联系社区贡献者，协助跟进审核
-            </p>
-          </div>
-        </div>
+      </div>
 
-        <div class="register-toggle">
-          <span class="register-hint">还没有账号？</span>
-          <a class="register-link" @click="isRegistering = true">注册租户</a>
-        </div>
+      <!-- 打开即自动进入系统（免注册、免密） -->
+      <div class="login-card auto-login-card" v-else-if="autoLoggingIn">
+        <div class="card-border-glow"></div>
+        <p class="auto-login-tip">正在进入系统...</p>
       </div>
 
       <!-- 注册卡片 -->
-      <div class="login-card register-card" v-else>
+      <div class="login-card register-card" v-else-if="isRegistering">
         <div class="card-border-glow"></div>
         <h2 class="login-card-title">注册租户</h2>
         <p class="register-subtitle">注册即激活，免密登录</p>
@@ -263,7 +244,7 @@
 </template>
 
 <script setup>
-import { computed, h, reactive, ref } from 'vue'
+import { computed, h, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   UserOutlined,
@@ -273,8 +254,6 @@ import { message } from 'ant-design-vue'
 import { login, registerTenant } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { recordLogin } from '@/composables/useActivity'
-// 社区站点（ckai-tech.group）页脚那张微信二维码，随包发布，避免登录页依赖外网图片
-import communityWechatQr from '@/assets/community-wechat-qr.png'
 // 路由层缓存的「行业初始化状态」在登录成功时必须清掉（见该函数注释）——
 // 否则租户管理员在"审批通过前登录过"之后再登录，会拿旧状态直接进 home，要按 F5 才去引导页
 import { resetOnboardingState } from '@/router'
@@ -362,8 +341,10 @@ const handleLogin = async () => {
 /** 演示账号：免注册直接进入（内置 demo 账号；不存在时自动注册一个演示租户） */
 const DEMO_USERNAME = 'demo'
 const demoLoading = ref(false)
+/** 打开即自动登录演示账号 —— 页面上不出现注册 / 审核流程 */
+const autoLoggingIn = ref(false)
 
-const handleDemoEnter = async () => {
+const handleDemoEnter = async (silent = false) => {
   demoLoading.value = true
   tenantBlockMessage.value = ''
   try {
@@ -385,18 +366,25 @@ const handleDemoEnter = async () => {
     if (res.code === 200 && res.data) {
       userStore.setLogin(res.data)
       resetOnboardingState()
-      message.success(`欢迎进入演示环境，${res.data.displayName || res.data.username}`)
+      if (!silent) message.success(`欢迎进入演示环境，${res.data.displayName || res.data.username}`)
       recordLogin(res.data.username)
-      setTimeout(() => router.replace('/home'), 300)
+      setTimeout(() => router.replace('/home'), silent ? 100 : 300)
     } else if (isTenantBlocked(res)) {
       tenantBlockMessage.value = res.message || '演示环境暂时不可用'
-    } else {
+    } else if (!silent) {
       message.error(res.message || '演示环境进入失败')
     }
   } finally {
     demoLoading.value = false
+    autoLoggingIn.value = false
   }
 }
+
+onMounted(() => {
+  // 打开即自动进入系统：演示账号免密登录，不需要注册、不用审批
+  autoLoggingIn.value = true
+  handleDemoEnter(true)
+})
 
 const registerFormRef = ref()
 const registerLoading = ref(false)
@@ -676,6 +664,8 @@ const handleRegister = async () => {
 .register-link:hover { color: rgba(0,212,255,1); text-decoration: underline; }
 .register-subtitle { font-size: 12px; color: rgba(167,178,200,0.5); text-align: center; margin: -18px 0 20px; }
 .passwordless-hint { font-size: 12px; color: rgba(0,212,255,0.55); text-align: center; margin: -14px 0 4px; }
+.auto-login-card { display: flex; align-items: center; justify-content: center; min-height: 220px; }
+.auto-login-tip { font-size: 16px; color: rgba(0,212,255,0.9); letter-spacing: 1px; }
 .demo-enter-btn {
   margin-top: 14px;
   height: 44px;
