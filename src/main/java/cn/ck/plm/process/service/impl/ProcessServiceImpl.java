@@ -187,8 +187,9 @@ public class ProcessServiceImpl implements ProcessService {
     /** 「设置流程参与者」内置表单 code：与前端 dsl-core/forms.ts 的 SETUP_ASSIGNEE_FORM_CODE 一致 */
     private static final String SETUP_ASSIGNEE_FORM = "CKPLM_SETUP_ASSIGNEE";
 
-    /** 槽位变量名：ckplmSetupAssignees_<活动id>（与前端 assignee-setup.ts 同一约定） */
-    private static final Pattern SETUP_SLOT_VAR = Pattern.compile("ckplmSetupAssignees_[A-Za-z0-9_]+");
+    /** 槽位变量名：ckplmSetupAssignees_<活动id>（与前端 assignee-setup.ts 同一约定）。
+     *  活动 id 可能带连字符等字符（如 userTask-1），匹配到表达式结束（} 或空白）为止。 */
+    private static final Pattern SETUP_SLOT_VAR = Pattern.compile("ckplmSetupAssignees_[^}\\s]+");
 
     private final RuntimeService runtimeService;
     private final TaskService taskService;

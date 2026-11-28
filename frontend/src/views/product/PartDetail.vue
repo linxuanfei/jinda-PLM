@@ -2001,7 +2001,7 @@ const codesPart = computed(() => (part.value
   : null))
 // 外购件引入认定（津达）：端子/胶壳/针座走 jd-component-intro、连接器走 jd-connector-intro。
 // 两条都是前期精简流程（设置审批人→选型初审→寻源与样品→认定评审），IQC/试产/质检等
-// 打样承认阶段另配流程（2026-11-28 定稿口径，jd-connector-intro v2/v3 已按此移出 IQC/试产节点）
+// 打样承认阶段另配流程（2026-11-28 定稿口径：v2 已移出 IQC 保留试产，v3 起 IQC/试产均移出）
 const PURCHASED_TYPES = ['TERMINAL_PURCH', 'HOUSING_PURCH', 'HEADER_PURCH', 'CONNECTOR_PURCH']
 const isPurchasedType = computed(() => PURCHASED_TYPES.includes(part.value?.typeDefinitionCode))
 const introProcessKey = computed(() => (part.value?.typeDefinitionCode === 'CONNECTOR_PURCH'
