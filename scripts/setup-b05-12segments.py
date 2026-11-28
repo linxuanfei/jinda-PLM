@@ -67,7 +67,7 @@ def sep(sort, conditional=False):
 # 17 段规则（12 个编码位 + 条件分隔符 + 旧后缀兼容段）
 RULE = {
     "code": "PART_B05",
-    "name": "津达连接器编号（B05 十二段）",
+    "name": "津达连接器编号（旧版 12 型态合并·仅历史料号）",
     "enabled": True,
     "segments": [
         ff("pitch", "①P距", 1),
