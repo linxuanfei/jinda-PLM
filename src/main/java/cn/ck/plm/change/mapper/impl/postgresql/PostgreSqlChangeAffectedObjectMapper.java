@@ -161,6 +161,10 @@ public interface PostgreSqlChangeAffectedObjectMapper extends ChangeAffectedObje
                                @Param("entityOid") String entityOid);
 
     @Override
+    @Select("SELECT COUNT(*) FROM ck_change_affected_object WHERE notice_oid = #{noticeOid}")
+    int countByNotice(@Param("noticeOid") String noticeOid);
+
+    @Override
     @Select("SELECT " + SELECT_COLUMNS + " FROM ck_change_affected_object a " + RESULT_JOIN
             + " WHERE a.entity_type = #{entityType} AND a.entity_oid = #{entityOid} AND a.locked = TRUE LIMIT 1")
     @ResultMap("changeAffectedResult")

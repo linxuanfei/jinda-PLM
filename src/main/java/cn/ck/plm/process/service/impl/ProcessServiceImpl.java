@@ -187,6 +187,9 @@ public class ProcessServiceImpl implements ProcessService {
     /** 「设置流程参与者」内置表单 code：与前端 dsl-core/forms.ts 的 SETUP_ASSIGNEE_FORM_CODE 一致 */
     private static final String SETUP_ASSIGNEE_FORM = "CKPLM_SETUP_ASSIGNEE";
 
+    /** 槽位变量名：ckplmSetupAssignees_<活动id>（与前端 assignee-setup.ts 同一约定） */
+    private static final Pattern SETUP_SLOT_VAR = Pattern.compile("ckplmSetupAssignees_[A-Za-z0-9_]+");
+
     private final RuntimeService runtimeService;
     private final TaskService taskService;
     private final HistoryService historyService;
@@ -641,6 +644,15 @@ public class ProcessServiceImpl implements ProcessService {
         // 最后投同意就把驳回抹掉了。汇总口径见 {@link #tallyCountersign}。
         boolean outcome = tallyCountersign(task, approved);
 
+        // 2026-11-28（演练 Bug2）：「设置审批人」表单必须在办理时一次性补齐全部槽位。
+        // 缺槽位时 taskService.complete 会立刻对下游 ${ckplmSetupAssignees_<活动id>} 求值，
+        // 抛 FlowableException（Unknown property）→ 泛化 catch 折 500、实例卡死。
+        // 这里按本实例流程定义里实际被引用的槽位逐一校验，缺一个就抛可读 400（任务原样保留，可补齐重办）。
+        String taskFormKey = task.getFormKey();
+        if (taskFormKey != null && taskFormKey.contains(SETUP_ASSIGNEE_FORM)) {
+            validateSetupAssigneeSlots(task.getProcessDefinitionId(), formVariables);
+        }
+
         withAuthenticatedUser(user, () -> {
             if (comment != null && !comment.trim().isEmpty()) {
                 taskService.addComment(taskId, task.getProcessInstanceId(), comment.trim());
@@ -675,6 +687,57 @@ public class ProcessServiceImpl implements ProcessService {
         // 办理会推进流程：下游任务可能要落到别人头上，或者整条流程就此结束
         notifyTodoTasks(task.getProcessInstanceId(), user);
         notifyIfFinished(task.getProcessInstanceId(), user);
+    }
+
+    /**
+     * 「设置审批人」表单的槽位完整性校验（2026-11-28 演练 Bug2）。
+     *
+     * <p>遍历本实例流程定义的全部 userTask，凡是办理人表达式（assignee / candidateUsers /
+     * candidateGroups / 多实例 inputDataItem）引用了 {@code ckplmSetupAssignees_*} 槽位的，
+     * 槽位变量必须已随本次办理提交且非空 —— 缺一个就在 {@code taskService.complete}
+     * 前抛可读 400，避免引擎在 complete 时求值失败把实例卡死（Unknown property → 500）。
+     */
+    private void validateSetupAssigneeSlots(String processDefinitionId, Map<String, Object> formVariables) {
+        BpmnModel model = repositoryService.getBpmnModel(processDefinitionId);
+        if (model == null || model.getMainProcess() == null) {
+            return;
+        }
+        Map<String, Object> variables = formVariables == null ? Map.of() : formVariables;
+        for (FlowElement element : model.getMainProcess().getFlowElements()) {
+            if (!(element instanceof UserTask userTask)) {
+                continue;
+            }
+            List<String> expressions = new ArrayList<>();
+            expressions.add(userTask.getAssignee());
+            List<String> candidateUsers = userTask.getCandidateUsers();
+            if (candidateUsers != null) expressions.addAll(candidateUsers);
+            List<String> candidateGroups = userTask.getCandidateGroups();
+            if (candidateGroups != null) expressions.addAll(candidateGroups);
+            MultiInstanceLoopCharacteristics loop = userTask.getLoopCharacteristics();
+            if (loop != null) {
+                expressions.add(loop.getInputDataItem());
+            }
+            for (String expression : expressions) {
+                if (expression == null) {
+                    continue;
+                }
+                Matcher matcher = SETUP_SLOT_VAR.matcher(expression);
+                if (!matcher.find()) {
+                    continue;
+                }
+                String slotVar = matcher.group();
+                Object value = variables.get(slotVar);
+                boolean blank = value == null
+                        || (value instanceof String s && s.isBlank())
+                        || (value instanceof Collection<?> c && c.isEmpty());
+                if (blank) {
+                    String nodeName = (userTask.getName() != null && !userTask.getName().isBlank())
+                            ? userTask.getName() : userTask.getId();
+                    throw new IllegalArgumentException(
+                            "设置审批人「" + nodeName + "」未指定办理人（槽位 " + slotVar + "）");
+                }
+            }
+        }
     }
 
     /**

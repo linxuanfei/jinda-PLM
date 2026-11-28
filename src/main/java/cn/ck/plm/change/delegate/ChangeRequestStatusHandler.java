@@ -255,6 +255,14 @@ public class ChangeRequestStatusHandler implements PlmServiceHandler {
             return;
         }
         List<Map<String, Object>> plan = List.of();
+        // 2026-11-28（演练 Bug3）：派发前先做覆盖校验，失败必须停在本节点 ——
+        // 有受影响对象却没有变更任务时，空任务清单会一路走到收口节点才炸 500、实例悬挂。
+        // 拦截前移后错误可读、实例可重试（补任务后重新办理本节点即可）。
+        try {
+            taskService.assertDispatchable(notice.getOid());
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw new PlmServiceException("节点「" + context.nodeName() + "」派发前检查失败：" + e.getMessage());
+        }
         try {
             int dispatched = taskService.dispatchByNotice(notice.getOid());
             if (dispatched > 0) {

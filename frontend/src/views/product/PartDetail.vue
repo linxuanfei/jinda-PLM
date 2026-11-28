@@ -58,7 +58,9 @@
     <!-- 料号标签码（二维码 + Code128 条形码，支持下载/打印） -->
     <PartCodesModal v-model:open="codesOpen" :part="codesPart" />
 
-    <!-- 外购件引入认定（津达：端子/胶壳/针座走精简流程，连接器含 IQC+试产） -->
+    <!-- 外购件引入认定（津达：端子/胶壳/针座/连接器外购统一走前期精简流程：
+         设置审批人 → 选型初审(赵敏) → 寻源与样品(王强/刘洋) → 认定评审(陈建国)；
+         IQC/试产/质检等打样承认阶段另配流程，前期不含） -->
     <StartProcessModal
       v-model:visible="introVisible"
       :business="introTarget"
@@ -1997,7 +1999,9 @@ const codesOpen = ref(false)
 const codesPart = computed(() => (part.value
   ? { number: part.value.number, name: part.value.name, version: part.value.displayVersion }
   : null))
-// 外购件引入认定（津达）：端子/胶壳/针座走精简流程；连接器保留 IQC+试产走完整流程
+// 外购件引入认定（津达）：端子/胶壳/针座走 jd-component-intro、连接器走 jd-connector-intro。
+// 两条都是前期精简流程（设置审批人→选型初审→寻源与样品→认定评审），IQC/试产/质检等
+// 打样承认阶段另配流程（2026-11-28 定稿口径，jd-connector-intro v2/v3 已按此移出 IQC/试产节点）
 const PURCHASED_TYPES = ['TERMINAL_PURCH', 'HOUSING_PURCH', 'HEADER_PURCH', 'CONNECTOR_PURCH']
 const isPurchasedType = computed(() => PURCHASED_TYPES.includes(part.value?.typeDefinitionCode))
 const introProcessKey = computed(() => (part.value?.typeDefinitionCode === 'CONNECTOR_PURCH'

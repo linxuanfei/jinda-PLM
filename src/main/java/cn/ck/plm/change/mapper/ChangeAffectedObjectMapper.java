@@ -50,6 +50,9 @@ public interface ChangeAffectedObjectMapper {
     /** 同一通告里该对象是否已存在（服务层前置校验，避免撞唯一索引） */
     int countByNoticeAndEntity(String noticeOid, String entityType, String entityOid);
 
+    /** 某张通告下的受影响对象总数（2026-11-28 演练 Bug3：派发前覆盖校验用） */
+    int countByNotice(String noticeOid);
+
     /** 该主对象当前被哪条未完成的变更占用（locked = TRUE），无则 null */
     ChangeAffectedObject selectActiveLock(String entityType, String entityOid);
 

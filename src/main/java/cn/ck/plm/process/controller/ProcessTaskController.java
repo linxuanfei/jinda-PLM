@@ -15,6 +15,8 @@ import cn.ck.plm.process.dto.ProcessTaskFormVO;
 import cn.ck.plm.process.dto.ProcessTaskStatsVO;
 import cn.ck.plm.process.dto.ProcessTaskVO;
 import cn.ck.plm.process.service.api.ProcessService;
+import cn.ck.plm.process.delegate.PlmServiceException;
+import org.flowable.common.engine.api.FlowableException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -158,6 +160,14 @@ public class ProcessTaskController {
             return ApiResponse.ok();
         } catch (IllegalStateException | IllegalArgumentException e) {
             return ApiResponse.fail(400, e.getMessage());
+        } catch (PlmServiceException e) {
+            // 2026-11-28（演练 Bug3）：流程节点（如派发前校验）失败是业务可读错误，
+            // 不是服务器故障 —— 折 400，任务保留在节点上、补齐数据后重新办理即可。
+            return ApiResponse.fail(400, "办理失败: " + e.getMessage());
+        } catch (FlowableException e) {
+            // 2026-11-28（演练 Bug2）：引擎表达式求值失败（如「设置审批人」缺槽位变量
+            // Unknown property）不再折 500 —— 给可读 400，任务原样保留、实例可补齐变量重办。
+            return ApiResponse.fail(400, "办理失败: " + e.getMessage());
         } catch (Exception e) {
             return ApiResponse.fail(500, "办理失败: " + e.getMessage());
         }

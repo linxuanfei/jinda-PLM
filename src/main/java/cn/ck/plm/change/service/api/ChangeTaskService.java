@@ -56,6 +56,13 @@ public interface ChangeTaskService {
     int dispatchByNotice(String noticeOid);
 
     /**
+     * 派发前覆盖校验（2026-11-28 演练 Bug3）：通告有受影响对象却没有一条变更任务时，
+     * 抛可读的 {@link IllegalStateException} —— 不拦的话空任务清单一路走到 ECN 收口，
+     * {@code countPending > 0} 判定失败 → 收口节点 500、实例悬挂。
+     */
+    void assertDispatchable(String noticeOid);
+
+    /**
      * 执行变更任务：把任务下的受影响对象<b>自动修订</b>出新大版本，并回填修订产物
      * （{@code resultIterationOid / resultVersion / executedAt / executedBy}）。
      *

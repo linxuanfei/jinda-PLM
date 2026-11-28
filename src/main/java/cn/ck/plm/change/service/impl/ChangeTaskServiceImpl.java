@@ -155,7 +155,13 @@ public class ChangeTaskServiceImpl implements ChangeTaskService {
         List<ChangeTask> drafts = mapper.selectByNotice(noticeOid).stream()
                 .filter((task) -> ChangeTaskFlow.isDraft(task.getStatus()))
                 .toList();
-        if (drafts.isEmpty()) return 0;
+        if (drafts.isEmpty()) {
+            // 2026-11-28（演练 Bug3）：0 条草稿要区分两种情形 ——
+            // 任务都存在但已派发（幂等重入，返回 0 正常）vs 有受影响对象却一条任务都没有
+            // （流程缺口：空任务清单走到 ECN 收口必然 countPending>0 → 节点 500、实例悬挂）。
+            assertDispatchable(noticeOid);
+            return 0;
+        }
 
         for (ChangeTask task : drafts) {
             ChangeTask target = copyOf(task);
@@ -169,6 +175,17 @@ public class ChangeTaskServiceImpl implements ChangeTaskService {
         }
         log.info("变更通告 {} 派发变更任务 {} 条", noticeOid, drafts.size());
         return drafts.size();
+    }
+
+    @Override
+    public void assertDispatchable(String noticeOid) {
+        if (isBlank(noticeOid)) return;
+        if (!mapper.selectByNotice(noticeOid).isEmpty()) return;   // 已有任务，无需拦截
+        int affected = affectedMapper.countByNotice(noticeOid);
+        if (affected > 0) {
+            throw new IllegalStateException("该通告有 " + affected
+                    + " 个受影响对象但没有变更任务：请先在「任务确认与派发」里生成变更任务");
+        }
     }
 
     @Override
