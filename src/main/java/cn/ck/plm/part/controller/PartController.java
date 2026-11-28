@@ -230,6 +230,26 @@ public class PartController {
         return ApiResponse.ok(partService.findVOsByFolder(folderOid));
     }
 
+    /**
+     * 零件库清单（企业资源「连接器料号 / 线束料号」页签）。
+     *
+     * <p>typeCodes 逗号分隔（连接器=PART；线束=12 个软类型），可空 = 不做类型过滤；
+     * keyword 对名称/编号模糊匹配。
+     */
+    @GetMapping("/library")
+    public ApiResponse<List<Part>> library(@RequestParam(required = false) String typeCodes,
+                                           @RequestParam(required = false) String keyword) {
+        List<String> codes = new ArrayList<>();
+        if (typeCodes != null && !typeCodes.trim().isEmpty()) {
+            for (String c : typeCodes.split(",")) {
+                if (!c.trim().isEmpty()) {
+                    codes.add(c.trim());
+                }
+            }
+        }
+        return ApiResponse.ok(partService.findLibraryParts(codes, keyword));
+    }
+
     /** 查询零组件历史版本（所有子版本），附加主对象 clsOid、实体 IBA 属性值（ck_type_iba_data）与迭代级分类 IBA 属性值（ck_cls_iba_data，entity_oid = 迭代 oid） */
     @GetMapping("/{oid}/iterations")
     public ApiResponse<List<Map<String, Object>>> iterations(@PathVariable String oid) {

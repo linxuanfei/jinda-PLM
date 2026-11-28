@@ -72,6 +72,15 @@
         <a-tab-pane v-if="hasMpn" key="__mpn" tab="MPN 库">
           <MpnManagement />
         </a-tab-pane>
+
+        <!-- 零件库（2026-11-28 用户口径）：新建料号的主入口。
+             连接器（B05 编码）与线束（2026 版 JDW 编码）原则不同，分两个页签，各自建各自编号 -->
+        <a-tab-pane key="__parts-connector" tab="连接器料号">
+          <PartsLibrary scope="CONNECTOR" />
+        </a-tab-pane>
+        <a-tab-pane key="__parts-harness" tab="线束料号">
+          <PartsLibrary scope="HARNESS" />
+        </a-tab-pane>
       </a-tabs>
     </a-spin>
   </div>
@@ -85,6 +94,7 @@ import ComponentLibrary from '@/views/resource/ComponentLibrary.vue'
 import FootprintSymbolLibrary from '@/views/resource/FootprintSymbolLibrary.vue'
 import TechDocLibrary from '@/views/resource/TechDocLibrary.vue'
 import MpnManagement from '@/views/resource/MpnManagement.vue'
+import PartsLibrary from '@/views/resource/PartsLibrary.vue'
 import { getResourceChildren } from '@/api'
 import { useCapabilities } from '@/composables/useCapabilities'
 

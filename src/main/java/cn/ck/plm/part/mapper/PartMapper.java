@@ -45,5 +45,15 @@ public interface PartMapper {
     /** 按编号统计（租户内料号查重，2026-11-28 BUG-2） */
     int countByNumber(@Param("number") String number, @Param("tenantOid") String tenantOid);
 
+    /**
+     * 零件库清单：按类型集合 + 关键字（名称/编号模糊）查询，租户内。
+     *
+     * <p>企业资源「连接器料号 / 线束料号」页签使用：连接器=PART 一类，
+     * 线束=12 个软类型。typeCodes 为空时不做类型过滤。
+     */
+    List<Part> selectByTypeCodesAndKeyword(@Param("typeCodes") List<String> typeCodes,
+                                           @Param("keyword") String keyword,
+                                           @Param("tenantOid") String tenantOid);
+
     List<Part> selectAll();
 }

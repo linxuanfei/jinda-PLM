@@ -1,0 +1,371 @@
+<template>
+  <div class="pl-page">
+    <!-- 工具栏 -->
+    <div class="pl-toolbar">
+      <div class="pl-toolbar-left">
+        <a-input-search
+          v-model:value="keyword"
+          :placeholder="`搜索${scopeTitle}料号 / 名称`"
+          style="width: 320px"
+          allow-clear
+          @search="load"
+        />
+      </div>
+      <div class="pl-toolbar-right">
+        <a-button type="primary" @click="openCreate">
+          <plus-outlined /> {{ createLabel }}
+        </a-button>
+      </div>
+    </div>
+
+    <!-- 料号清单 -->
+    <a-table
+      :data-source="rows"
+      :loading="loading"
+      row-key="oid"
+      size="middle"
+      :pagination="{ pageSize: 20, showSizeChanger: false, showTotal: (t) => `共 ${t} 条` }"
+    >
+      <a-table-column title="料号" data-index="number" :width="230">
+        <template #default="{ record }">
+          <a v-if="record.number" class="pl-link" @click="openDetail(record)">{{ record.number }}</a>
+          <span v-else style="color:#bfbfbf">-</span>
+        </template>
+      </a-table-column>
+      <a-table-column title="名称" data-index="name" />
+      <a-table-column title="类型" data-index="typeDefinitionCode" :width="140">
+        <template #default="{ record }">{{ typeName(record.typeDefinitionCode) }}</template>
+      </a-table-column>
+      <a-table-column title="创建时间" data-index="createdAt" :width="170">
+        <template #default="{ record }">{{ fmt(record.createdAt) }}</template>
+      </a-table-column>
+      <a-table-column title="操作" key="actions" :width="130" fixed="right">
+        <template #default="{ record }">
+          <PartRowActionMenu :record="record" :show-download="false" move-mode="category" @success="load" />
+        </template>
+      </a-table-column>
+    </a-table>
+
+    <!-- 新建料号弹窗 -->
+    <a-modal
+      v-model:visible="createVisible"
+      :title="createLabel"
+      ok-text="创建"
+      cancel-text="取消"
+      :confirm-loading="saving"
+      :ok-button-props="{ disabled: !selectedTypeCode }"
+      @ok="confirmCreate"
+      @cancel="resetCreate"
+      width="640px"
+      centered
+      wrap-class-name="part-create-modal"
+      :body-style="{ maxHeight: 'calc(100vh - 160px)', overflowY: 'auto', padding: '12px 16px 16px' }"
+    >
+      <!-- 线束：12 类型选择；连接器：固定 PART -->
+      <div style="margin-bottom: 8px">
+        <span style="color: #8c8c8c">料号类型</span>
+        <a-select
+          v-if="scope === 'HARNESS'"
+          v-model:value="selectedTypeCode"
+          style="width: 100%; margin-top: 4px"
+          placeholder="请选择线束料号类型（按 2026 版编码原则自动编号）"
+          :options="typeOptions"
+          show-search
+          :filter-option="filterTypeOption"
+          @change="onTypeChange"
+        />
+        <div v-else class="pl-fixed-type">
+          <a-tag color="blue">连接器部件（PART）</a-tag>
+          <span class="pl-fixed-hint">按 B05 编码原则自动生成料号</span>
+        </div>
+      </div>
+
+      <a-divider v-if="selectedTypeCode" style="margin: 12px 0" />
+
+      <div v-if="selectedTypeCode" style="margin-top: 8px">
+        <a-tag color="green" style="margin-bottom: 12px">
+          {{ typeName(selectedTypeCode) }} - 创建表单（料号自动生成，只读）
+        </a-tag>
+        <DynamicForm
+          ref="formRef"
+          :key="formKey"
+          :entity-code="selectedTypeCode"
+          operation-code="create"
+          fallback-entity-code="PART"
+          :context="formContext"
+          :current-container-oid="resourceRootOid"
+          :type-definition-oid="selectedTypeOid"
+          v-model="form"
+        />
+      </div>
+      <div v-else style="padding: 24px 0; text-align: center; color: #999">
+        <inbox-outlined style="font-size: 32px; color: #d9d9d9; margin-bottom: 8px; display: block" />
+        请先选择料号类型，系统将加载对应的创建表单
+      </div>
+    </a-modal>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { message } from 'ant-design-vue'
+import { PlusOutlined, InboxOutlined } from '@ant-design/icons-vue'
+import DynamicForm from '@/components/DynamicForm.vue'
+import PartRowActionMenu from '@/components/PartRowActionMenu.vue'
+import {
+  getLibraryParts, createPart, getResourceRoot,
+  getTypeDefinitionTree, getTypeClassificationLink,
+  getClassificationByIdentifier,
+} from '@/api'
+
+const props = defineProps({
+  /** CONNECTOR = 连接器料号（PART/B05）；HARNESS = 线束料号（12 类型/JDW） */
+  scope: { type: String, required: true },
+})
+const router = useRouter()
+
+const HARNESS_TYPE_CODES = [
+  'HARNESS_PRODUCT', 'HARNESS_SEMI', 'WIRE', 'TERMINAL_PURCH', 'HOUSING_PURCH',
+  'HEADER_PURCH', 'CONNECTOR_PURCH', 'SLEEVE', 'ELEC_COMPONENT', 'TOOLING', 'RESIN', 'AUX_MATERIAL',
+]
+const TYPE_NAME_MAP = {
+  PART: '连接器部件',
+  HARNESS_PRODUCT: '线束成品',
+  HARNESS_SEMI: '线束半成品',
+  WIRE: '线材',
+  TERMINAL_PURCH: '端子（外购）',
+  HOUSING_PURCH: '胶壳（外购）',
+  HEADER_PURCH: '针座（外购）',
+  CONNECTOR_PURCH: '连接器（外购）',
+  SLEEVE: '套管',
+  ELEC_COMPONENT: '电子元器件',
+  TOOLING: '刀模治具',
+  RESIN: '胶料',
+  AUX_MATERIAL: '辅料',
+  ELECTRONIC: '电子元器件',
+}
+const typeName = (code) => TYPE_NAME_MAP[code] || code || '-'
+
+const isConnector = computed(() => props.scope === 'CONNECTOR')
+const scopeTitle = computed(() => (isConnector.value ? '连接器' : '线束'))
+const createLabel = computed(() => (isConnector.value ? '新建连接器料号' : '新建线束料号'))
+/** 清单查询的类型集合：连接器=PART；线束=12 软类型 */
+const listTypeCodes = computed(() => (isConnector.value ? ['PART'] : HARNESS_TYPE_CODES))
+
+// ==================== 清单 ====================
+const rows = ref([])
+const loading = ref(false)
+const keyword = ref('')
+
+async function load() {
+  loading.value = true
+  try {
+    const res = await getLibraryParts(listTypeCodes.value.join(','), keyword.value?.trim() || '')
+    rows.value = res?.code === 200 ? (res.data || []) : []
+  } catch {
+    rows.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+function openDetail(record) {
+  router.push(`/product/part/${record.oid}`)
+}
+
+function fmt(str) {
+  if (!str) return '-'
+  return String(str).replace('T', ' ').substring(0, 19)
+}
+
+// ==================== 容器 / 分类 / 类型 ====================
+const resourceRootOid = ref('')
+const typeOptions = ref([])
+const typeTreePartChildren = ref([]) // PART 节点下全部子类型（含线束 12 类）
+const connectorClsOid = ref('')
+
+async function loadBase() {
+  try {
+    const rootRes = await getResourceRoot()
+    if (rootRes?.code === 200 && rootRes.data) {
+      resourceRootOid.value = rootRes.data.oid || ''
+    }
+  } catch { /* 企业资源根未初始化时保持空 */ }
+
+  try {
+    const res = await getTypeDefinitionTree()
+    const tree = Array.isArray(res?.data) ? res.data : (res?.data ? [res.data] : [])
+    const partNode = findNodeByCode(tree, 'PART')
+    const children = partNode?.children || []
+    typeTreePartChildren.value = children
+    if (isConnector.value) {
+      // 连接器固定 PART 类型
+      selectedTypeOid.value = partNode?.oid || ''
+    } else {
+      typeOptions.value = children
+        .filter(c => HARNESS_TYPE_CODES.includes(c.code))
+        .map(c => ({ label: `${c.name || c.code}（${c.code}）`, value: c.code, oid: c.oid }))
+    }
+  } catch { /* 类型树加载失败时弹窗内无类型可选 */ }
+
+  if (isConnector.value) {
+    try {
+      const clsRes = await getClassificationByIdentifier('jinda-connector')
+      if (clsRes?.code === 200 && clsRes.data) connectorClsOid.value = clsRes.data.oid || ''
+    } catch { /* 分类缺失时编号不受影响，仅清单归档为空 */ }
+  }
+}
+
+function findNodeByCode(nodes, code) {
+  for (const n of nodes) {
+    if (n.code === code) return n
+    if (n.children) {
+      const f = findNodeByCode(n.children, code)
+      if (f) return f
+    }
+  }
+  return null
+}
+
+function filterTypeOption(input, option) {
+  return (option.label || '').toLowerCase().includes(String(input || '').toLowerCase())
+}
+
+// ==================== 新建 ====================
+const createVisible = ref(false)
+const saving = ref(false)
+const selectedTypeCode = ref('')
+const selectedTypeOid = ref('')
+const selectedClsOid = ref('')
+const formKey = ref(0)
+const formRef = ref()
+const form = ref({})
+
+const formContext = computed(() => ({
+  containerType: 'CORP_RESOURCE',
+  containerOid: resourceRootOid.value,
+}))
+
+function openCreate() {
+  createVisible.value = true
+  selectedClsOid.value = ''
+  if (isConnector.value) {
+    selectedTypeCode.value = 'PART'
+    selectedClsOid.value = connectorClsOid.value
+  } else {
+    selectedTypeCode.value = ''
+    selectedTypeOid.value = ''
+  }
+  form.value = {
+    name: '',
+    typeDefinitionCode: selectedTypeCode.value || '',
+    description: '',
+    containerOid: resourceRootOid.value || '',
+    containerType: 'CORP_RESOURCE',
+    clsOid: '',
+    ckfileOid: '',
+    attachmentOid: '',
+  }
+  formKey.value += 1
+}
+
+function onTypeChange(code) {
+  const opt = typeOptions.value.find(o => o.value === code)
+  selectedTypeOid.value = opt?.oid || ''
+  selectedClsOid.value = ''
+  if (!code) return
+  // 线束类型：分类取「类型-分类绑定」（setup-jinda-harness 已为 12 类型绑定）
+  if (opt?.oid) {
+    getTypeClassificationLink(opt.oid).then(res => {
+      if (res?.code === 200 && res.data?.classificationOid) {
+        selectedClsOid.value = res.data.classificationOid
+      }
+    }).catch(() => {})
+  }
+}
+
+function resetCreate() {
+  selectedTypeCode.value = ''
+  selectedTypeOid.value = ''
+  selectedClsOid.value = ''
+  form.value = {}
+}
+
+async function confirmCreate() {
+  if (!form.value.name?.trim()) { message.warning('请输入零组件名称'); return }
+  // 与系列/型号新建同口径：提交前跑 DynamicForm 必填校验（B05 六字段等），一次列全
+  if (formRef.value?.validate) {
+    const errors = formRef.value.validate() || []
+    if (errors.length) { message.warning(errors.join('；')); return }
+  }
+  saving.value = true
+  try {
+    const payload = { ...form.value }
+    if (formRef.value) {
+      const clsIbaFieldNames = formRef.value.getClsIbaFieldNames?.() || []
+      clsIbaFieldNames.forEach(k => delete payload[k])
+      const clsIbaValues = formRef.value.getClsIbaValues?.() || {}
+      if (Object.keys(clsIbaValues).length > 0) payload.clsIbaValues = clsIbaValues
+    }
+    payload.typeDefinitionCode = selectedTypeCode.value
+    payload.containerOid = resourceRootOid.value || null
+    payload.containerType = 'CORP_RESOURCE'
+    payload.clsOid = selectedClsOid.value || null
+    ;['clsOid', 'stageOid', 'folderOid', 'containerOid', 'ckfileOid', 'attachmentOid'].forEach(k => {
+      if (payload[k] != null && String(payload[k]).trim() === '') payload[k] = null
+    })
+    const res = await createPart(payload)
+    if (res?.code === 200) {
+      message.success(`料号创建成功：${res.data?.number || res.data?.name || ''}`)
+      createVisible.value = false
+      resetCreate()
+      load()
+    }
+  } catch (e) {
+    message.error(e?.response?.data?.message || '新建料号失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(() => {
+  load()
+  loadBase()
+})
+</script>
+
+<style scoped>
+.pl-page {
+  padding: 4px 0;
+}
+.pl-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.pl-toolbar-left {
+  display: flex;
+  gap: 8px;
+}
+.pl-link {
+  color: #1677ff;
+  cursor: pointer;
+}
+.pl-fixed-type {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pl-fixed-hint {
+  color: #8c8c8c;
+  font-size: 13px;
+}
+</style>

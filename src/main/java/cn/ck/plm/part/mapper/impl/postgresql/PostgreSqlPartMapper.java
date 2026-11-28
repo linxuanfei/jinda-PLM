@@ -101,6 +101,28 @@ public interface PostgreSqlPartMapper extends PartMapper {
     int countByNumber(@Param("number") String number, @Param("tenantOid") String tenantOid);
 
     @Override
+    @Select("<script>" +
+            "SELECT oid, name, number, description, type_definition_code, " +
+            "container_oid, container_type, folder_oid, stage_oid, cls_oid, " +
+            "creator, created_at, updater, updated_at FROM ck_part " +
+            "<where>" +
+            "  <if test='typeCodes != null and typeCodes.size() > 0'>" +
+            "    AND type_definition_code IN " +
+            "    <foreach collection='typeCodes' item='tc' open='(' separator=',' close=')'>#{tc}</foreach>" +
+            "  </if>" +
+            "  <if test='keyword != null and keyword != \"\"'>" +
+            "    AND (name ILIKE '%' || #{keyword} || '%' OR number ILIKE '%' || #{keyword} || '%') " +
+            "  </if>" +
+            "  AND tenant_oid = #{tenantOid}" +
+            "</where>" +
+            "ORDER BY created_at DESC" +
+            "</script>")
+    @ResultMap("partResult")
+    List<Part> selectByTypeCodesAndKeyword(@Param("typeCodes") List<String> typeCodes,
+                                           @Param("keyword") String keyword,
+                                           @Param("tenantOid") String tenantOid);
+
+    @Override
     @Select(SELECT_COLUMNS + "ORDER BY created_at DESC")
     @ResultMap("partResult")
     List<Part> selectAll();

@@ -764,6 +764,11 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
     }
 
     @Override
+    public List<Part> findLibraryParts(List<String> typeCodes, String keyword) {
+        return partMapper.selectByTypeCodesAndKeyword(typeCodes, keyword, TenantContext.get());
+    }
+
+    @Override
     public List<PartVO> findVOsByFolder(String folderOid) {
         List<Part> parts = partMapper.selectByFolderOid(folderOid);
         List<PartVO> vos = new ArrayList<>();

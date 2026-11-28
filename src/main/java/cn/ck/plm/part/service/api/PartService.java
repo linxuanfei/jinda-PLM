@@ -103,6 +103,9 @@ public interface PartService extends MasterService {
     /** 按分类查询 */
     List<Part> findByClassification(String classificationOid);
 
+    /** 零件库清单：按类型集合 + 关键字查询（企业资源-零件库页签） */
+    List<Part> findLibraryParts(List<String> typeCodes, String keyword);
+
     /** 按文件夹查询部件视图对象（含迭代、生命周期、类型名），用于阶段页面 DataTable */
     List<PartVO> findVOsByFolder(String folderOid);
 

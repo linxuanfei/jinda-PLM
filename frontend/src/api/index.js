@@ -1318,6 +1318,11 @@ export function getPartsByContainer(containerOid, keyword) {
   return request.get('/parts/by-container', { params: { containerOid, keyword } })
 }
 
+/** 零件库清单（企业资源-连接器料号/线束料号页签）：typeCodes 逗号分隔，keyword 名称/编号模糊 */
+export function getLibraryParts(typeCodes, keyword) {
+  return request.get('/parts/library', { params: { typeCodes, keyword } })
+}
+
 /** 查询零组件历史版本 */
 export function getPartIterations(oid) {
   return request.get(`/parts/${oid}/iterations`)
@@ -1871,6 +1876,10 @@ export function getClassificationList() {
 }
 export function getClassification(oid) {
   return request.get(`/classifications/${oid}`)
+}
+/** 按 identifier 查分类节点（如 jinda-connector） */
+export function getClassificationByIdentifier(identifier) {
+  return request.get(`/classifications/by-identifier/${identifier}`)
 }
 export function createClassification(data) {
   return request.post('/classifications', data)
