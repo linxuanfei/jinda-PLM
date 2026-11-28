@@ -156,10 +156,12 @@ public class ChangeTaskServiceImpl implements ChangeTaskService {
                 .filter((task) -> ChangeTaskFlow.isDraft(task.getStatus()))
                 .toList();
         if (drafts.isEmpty()) {
-            // 2026-11-28（演练 Bug3）：0 条草稿要区分两种情形 ——
-            // 任务都存在但已派发（幂等重入，返回 0 正常）vs 有受影响对象却一条任务都没有
-            // （流程缺口：空任务清单走到 ECN 收口必然 countPending>0 → 节点 500、实例悬挂）。
-            assertDispatchable(noticeOid);
+            // 2026-11-28（演练 Bug3 死锁修复）：0 条草稿不再在这里做覆盖校验。
+            // 本方法 @Transactional，在这里抛业务异常会让吞异常的调用方（流程节点
+            // dispatchQuietly / 审批回调 dispatchTasks）把外层事务标记 rollback-only，
+            // 提交时 500。覆盖校验改为两处显式调用 assertDispatchable：
+            // ①「任务确认与派发」提交闸 syncDispatchList（流程路径）
+            // ②免审提交的 SUBMIT 分支（无流程实例，靠这里拦）。
             return 0;
         }
 

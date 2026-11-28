@@ -255,14 +255,12 @@ public class ChangeRequestStatusHandler implements PlmServiceHandler {
             return;
         }
         List<Map<String, Object>> plan = List.of();
-        // 2026-11-28（演练 Bug3）：派发前先做覆盖校验，失败必须停在本节点 ——
-        // 有受影响对象却没有变更任务时，空任务清单会一路走到收口节点才炸 500、实例悬挂。
-        // 拦截前移后错误可读、实例可重试（补任务后重新办理本节点即可）。
-        try {
-            taskService.assertDispatchable(notice.getOid());
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            throw new PlmServiceException("节点「" + context.nodeName() + "」派发前检查失败：" + e.getMessage());
-        }
+        // 2026-11-28（演练 Bug3 死锁修复）：本节点不再做「有对象无任务」拦截 ——
+        // 在这拦会抛 PlmServiceException，事务回滚把刚落库的 APPROVED 一起冲掉，
+        // 单据退回 APPROVING，而 isTaskPlannable 又不允许审批中改分工，三向死锁无恢复路径。
+        // 拦截点已挪到「变更任务确认与派发」节点的提交闸 syncDispatchList：那时状态已落
+        // APPROVED，补任务/移对象都放行。这里 0 任务时照写空清单变量（多实例创建 0 个），
+        // 流程走到派发节点由提交闸兜底校验。
         try {
             int dispatched = taskService.dispatchByNotice(notice.getOid());
             if (dispatched > 0) {

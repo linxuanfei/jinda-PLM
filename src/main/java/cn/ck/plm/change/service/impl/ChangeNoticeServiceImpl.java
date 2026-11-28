@@ -358,7 +358,12 @@ public class ChangeNoticeServiceImpl implements ChangeNoticeService {
                 record(oid, ChangeNoticeFlow.SUBMIT, existing.getStatus(), ChangeNoticeFlow.SUBMITTED, comment);
                 record(oid, ChangeNoticeFlow.APPROVE, ChangeNoticeFlow.SUBMITTED, ChangeNoticeFlow.APPROVED,
                         "免审通过：" + comment.trim());
-                // 免审不产生分叉：走流程的单在回调里派发，免审的在这里派发
+                // 免审不产生分叉：走流程的单在回调里派发，免审的在这里派发。
+                // 2026-11-28（演练 Bug3 死锁修复）：覆盖校验在此显式调用 ——
+                // 免审单没有流程实例，不会走到 syncDispatchList 的提交闸，
+                // 有对象无任务时这里可读拦截（IllegalStateException → 控制器 403 可读），
+                // 而不是等收口时 countPending 才炸。
+                taskService.assertDispatchable(oid);
                 taskService.dispatchByNotice(oid);
                 log.warn("变更通告 {} 免审通过（{}）", existing.getCode(), comment.trim());
                 return mapper.selectByOid(oid);
@@ -886,6 +891,10 @@ public class ChangeNoticeServiceImpl implements ChangeNoticeService {
         if (isBlank(notice.getProcessInstanceId())) {
             throw new IllegalStateException("这张变更通告没有在跑的审批流程，派发清单无需同步");
         }
+        // 2026-11-28（演练 Bug3 死锁修复）：覆盖校验挪到这里 ——「变更任务确认与派发」
+        // 节点的提交闸。此时状态已是 APPROVED，isTaskPlannable 放行，用户可补任务/移对象，
+        // 不会像在 set_approved 节点拦截那样（APPROVING 三向死锁）卡死无解。
+        taskService.assertDispatchable(noticeOid);
         List<Map<String, Object>> plan = new ArrayList<>();
         for (ChangeTask task : taskMapper.selectByNotice(noticeOid)) {
             // 只收 OPEN：DRAFT 是"还没派发的提案"，提前拉起子流程会让人对着未生效的任务干活
