@@ -97,6 +97,10 @@ public interface PostgreSqlPartMapper extends PartMapper {
     int countByClassificationOid(@Param("classificationOid") String classificationOid);
 
     @Override
+    @Select("SELECT COUNT(*) FROM ck_part WHERE number = #{number} AND tenant_oid = #{tenantOid}")
+    int countByNumber(@Param("number") String number, @Param("tenantOid") String tenantOid);
+
+    @Override
     @Select(SELECT_COLUMNS + "ORDER BY created_at DESC")
     @ResultMap("partResult")
     List<Part> selectAll();

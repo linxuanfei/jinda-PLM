@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="pl-dashboard">
     <!-- 顶部信息栏 -->
     <header class="pl-header">
@@ -242,6 +242,7 @@
                     <template #overlay>
                       <a-menu @click="(e) => handleMixedAction(e, record)">
                         <a-menu-item key="view"><EyeOutlined /> 详情</a-menu-item>
+                        <a-menu-item key="codes"><QrcodeOutlined /> 标签码</a-menu-item>
                         <a-menu-item key="rename"><FormOutlined /> 重命名</a-menu-item>
                         <a-menu-item key="saveAs"><CopyOutlined /> 另存为</a-menu-item>
                         <a-menu-item key="history"><HistoryOutlined /> 查看历史版本</a-menu-item>
@@ -1473,6 +1474,8 @@
       :record="lifecycleTarget"
       @success="refreshObjectLists"
     />
+    <!-- 料号标签码（二维码 + Code128 条形码，支持下载/打印） -->
+    <PartCodesModal v-model:open="codesOpen" :part="codesPart" />
   </div>
 </template>
 
@@ -1490,7 +1493,7 @@ import {
   PictureOutlined, LockFilled,
   DeleteOutlined, CopyOutlined, DownOutlined,
   EditOutlined, CheckOutlined, SwapOutlined, SendOutlined, LockOutlined, RollbackOutlined, DownloadOutlined, HistoryOutlined,
-  BranchesOutlined, FormOutlined, BarChartOutlined, InfoCircleOutlined,
+  BranchesOutlined, FormOutlined, BarChartOutlined, InfoCircleOutlined, QrcodeOutlined,
 } from '@ant-design/icons-vue'
 import { getProductLine, getProductLineChildren, getProductLineStats, getFolderTree, createFolder, updateFolder, deleteFolder,
          getDocuments, createDocument, deleteDocument, deleteDocumentLatestIteration, renameDocument, moveDocumentApi, checkoutDocument as checkoutDocApi, undoCheckoutDocument as undoCheckoutApi,
@@ -1517,6 +1520,7 @@ import DocumentViewer from './DocumentViewer.vue'
 import DeliverableArtifactModal from '@/components/DeliverableArtifactModal.vue'
 import StartProcessModal from '@/components/StartProcessModal.vue'
 import SetLifecycleStateModal from '@/components/SetLifecycleStateModal.vue'
+import PartCodesModal from '@/components/part/PartCodesModal.vue'
 import MethodologyInstancePanel from '@/components/MethodologyInstancePanel.vue'
 import { useCapabilities } from '@/composables/useCapabilities'
 import { recordOperation } from '@/composables/useActivity'
@@ -1589,6 +1593,9 @@ watch(() => route.query.tab, (tab) => {
 const bomMaterials = ref([])
 const bomMaterialsLoading = ref(false)
 const bomLoaded = ref(false)
+// 料号标签码（二维码 + 条形码）弹窗
+const codesOpen = ref(false)
+const codesPart = ref(null)
 
 /**
  * 物料清单列：与「研发资料」列表同一套列（2026-10-22 用户要求对齐）。
@@ -2732,6 +2739,13 @@ function refreshAfterPartCreated() {
 
 async function confirmPart() {
   if (!partForm.value.name?.trim()) { message.warning('请输入零组件名称'); return }
+  // BUG-1 修复（2026-11-28）：提交前跑 DynamicForm 必填校验 —— B05 六字段在
+  // PART 创建布局里已标 required，此前只校验了名称、从未调用 validate()，空字段
+  // 会生成 "T---P-" 半截号直接进主数据。
+  if (partFormRef.value?.validate) {
+    const errors = partFormRef.value.validate() || []
+    if (errors.length) { message.warning(errors[0]); return }
+  }
   partModalSaving.value = true
   try {
     // 外键字段空字符串转 null，避免外键约束失败
@@ -3764,6 +3778,11 @@ function handleMixedAction({ key }, record) {
     case 'view':
       if (isPart) openPartDetail(record)
       else { docViewerDoc.value = record; docViewerVisible.value = true }
+      break
+    case 'codes':
+      // 料号标签码：物料清单行直接取 编码(code)/名称(name)/版本(displayVersion)
+      codesPart.value = { number: record.code, name: record.name, version: record.displayVersion }
+      codesOpen.value = true
       break
     case 'rename':
       openRenameModal(record)

@@ -34,8 +34,10 @@ import java.util.Map;
  * }
  * }</pre>
  *
- * <p>生成逻辑：取 context[field] → 空则用 default → 命中 map 则替换 → 拼 prefix/suffix。
- * 上下文为空（预览、无表单场景）时输出 default 或空串 —— 不会抛异常打断创建。
+ * <p>生成逻辑：取 context[field] → 空则用 default → 命中 map 则替换 → 校验格式 → 拼 prefix/suffix。
+ * 2026-11-28 起：生成时缺段值（无 default 兜底）不再输出空串，而是抛
+ * {@link IllegalArgumentException} 由调用方拦截 —— 空值拼号会产出 "T---P-" 半截号主数据。
+ * 段值同时做格式校验：只允许字母/数字/点/连字符、单段 ≤ 40 字符、P 数必须为整数。
  */
 @Component
 public class FormFieldValueProvider implements SegmentValueProvider {
@@ -62,6 +64,7 @@ public class FormFieldValueProvider implements SegmentValueProvider {
         }
 
         String field;
+        String label;
         String prefix = "";
         String suffix = "";
         String defaultValue = "";
@@ -70,6 +73,7 @@ public class FormFieldValueProvider implements SegmentValueProvider {
             @SuppressWarnings("unchecked")
             Map<String, Object> configMap = MAPPER.readValue(config, Map.class);
             field = asString(configMap.get("field"));
+            label = asString(configMap.get("label"));
             prefix = asString(configMap.get("prefix"));
             suffix = asString(configMap.get("suffix"));
             defaultValue = asString(configMap.get("default"));
@@ -91,12 +95,31 @@ public class FormFieldValueProvider implements SegmentValueProvider {
 
         String value = context == null ? null : asString(context.get(field));
         if (value == null || value.isBlank()) {
-            value = defaultValue == null ? "" : defaultValue;
+            value = defaultValue;
         }
         if (value != null && !value.isBlank() && valueMap != null && valueMap.containsKey(value)) {
             value = asString(valueMap.get(value));
         }
-        return (prefix == null ? "" : prefix) + (value == null ? "" : value) + (suffix == null ? "" : suffix);
+
+        // 2026-11-28 修复（BUG-1 必填校验 / BUG-3 段值格式校验）：
+        // 1) 必填：生成路径（doIncrement=true）缺段值必须报错 —— 空值拼号会产出 "T---P-"
+        //    这类半截号直接进主数据；预览路径同样报错，比展示半截号更诚实。
+        // 2) 格式：段值只允许字母 / 数字 / 点 / 连字符，长度 ≤ 40，P 数必须是整数。
+        String displayName = (label != null && !label.isBlank()) ? label : field;
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("编码段「" + displayName + "」未填写，无法生成料号（字段: " + field + "）");
+        }
+        if (value.length() > 40) {
+            throw new IllegalArgumentException("编码段「" + displayName + "」超长（最多 40 字符，当前 " + value.length() + "）");
+        }
+        if (!value.matches("[A-Za-z0-9.\\-]+")) {
+            throw new IllegalArgumentException("编码段「" + displayName + "」取值 '" + value
+                    + "' 含非法字符（只允许字母、数字、点、连字符）");
+        }
+        if ("pins".equalsIgnoreCase(field) && !value.matches("\\d+")) {
+            throw new IllegalArgumentException("编码段「" + displayName + "」必须是整数（P 数），当前值: " + value);
+        }
+        return (prefix == null ? "" : prefix) + value + (suffix == null ? "" : suffix);
     }
 
     private static String asString(Object value) {

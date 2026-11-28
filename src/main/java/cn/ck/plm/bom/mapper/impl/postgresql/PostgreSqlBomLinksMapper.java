@@ -85,6 +85,11 @@ public interface PostgreSqlBomLinksMapper extends BomLinksMapper {
     Integer selectMaxLineNumber(@Param("parentIterationOid") String parentIterationOid);
 
     @Override
+    @Select("SELECT COUNT(*) FROM ck_bom_links WHERE parent_iteration_oid = #{parentIterationOid} AND child_part_oid = #{childPartOid}")
+    int countByParentAndChild(@Param("parentIterationOid") String parentIterationOid,
+                              @Param("childPartOid") String childPartOid);
+
+    @Override
     @Update("UPDATE ck_bom_links SET code = #{code}, name = #{name}, description = #{description}, " +
             "parent_iteration_oid = #{parentIterationOid}, child_part_oid = #{childPartOid}, " +
             "child_iteration_oid = #{childIterationOid}, resolved_iteration_oid = #{resolvedIterationOid}, " +

@@ -110,6 +110,29 @@ public class BomLinksServiceImpl implements BomLinksService {
 
     @Override
     public BomLinks create(BomLinks bomLinks) {
+        // —— 2026-11-28 创建校验（BUG-3/4）：父迭代/子件存在性、数量下限、同父同子防重 ——
+        if (bomLinks.getParentIterationOid() == null || bomLinks.getParentIterationOid().trim().isEmpty()) {
+            throw new IllegalArgumentException("缺少父件迭代");
+        }
+        if (bomLinks.getChildPartOid() == null || bomLinks.getChildPartOid().trim().isEmpty()) {
+            throw new IllegalArgumentException("缺少子件");
+        }
+        PartIteration parentIteration = partService.findIterationByOid(bomLinks.getParentIterationOid());
+        if (parentIteration == null) {
+            throw new IllegalArgumentException("父件迭代不存在: " + bomLinks.getParentIterationOid());
+        }
+        if (partService.findByOid(bomLinks.getChildPartOid()) == null) {
+            throw new IllegalArgumentException("子件不存在: " + bomLinks.getChildPartOid());
+        }
+        if (bomLinks.getQuantity() == null || bomLinks.getQuantity() <= 0) {
+            throw new IllegalArgumentException("BOM 行数量必须大于 0");
+        }
+        int duplicateRows = bomLinksMapper.countByParentAndChild(
+                bomLinks.getParentIterationOid(), bomLinks.getChildPartOid());
+        if (duplicateRows > 0) {
+            throw new IllegalArgumentException(
+                    "该父件下已存在同一子件的 BOM 行，不允许重复添加；请直接修改已有行的数量");
+        }
         LocalDateTime now = LocalDateTime.now();
         // 行号遵循「10/20/30 步长编号」：父迭代内唯一，作为 BOM 行的稳定地址；
         // 后端根据当前最大行号自动分配（无行时从 10 开始），避免前端并发/手工赋值导致的冲突。

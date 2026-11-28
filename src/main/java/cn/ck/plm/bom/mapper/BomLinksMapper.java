@@ -23,6 +23,9 @@ public interface BomLinksMapper {
     /** 查询某父迭代下的最大行号（无行时返回 null），用于步长编号分配 */
     Integer selectMaxLineNumber(String parentIterationOid);
 
+    /** 同父迭代 + 同子件的行数（BOM 行防重，2026-11-28 BUG-4） */
+    int countByParentAndChild(String parentIterationOid, String childPartOid);
+
     int update(BomLinks bomLinks);
 
     int deleteByOid(String oid);

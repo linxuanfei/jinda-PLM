@@ -26,6 +26,8 @@ import cn.ck.plm.base.service.impl.RevisionRuleGuard;
 import cn.ck.plm.base.service.api.LifecycleStatusService;
 import cn.ck.plm.base.service.api.LifecycleTemplateService;
 import cn.ck.plm.base.service.api.ViewService;
+import cn.ck.plm.base.util.TenantContext;
+import cn.ck.plm.softtype.service.api.IBADataService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -69,6 +71,7 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
     private final ClsIbaDataSupport clsIbaDataSupport;
     private final ClsIbaDataService clsIbaDataService;
     private final ResourceLibraryService resourceLibraryService;
+    private final IBADataService ibaDataService;
     private final ObjectMapper objectMapper;
 
     public PartServiceImpl(PartMapper partMapper,
@@ -84,6 +87,7 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
                             ClsIbaDataSupport clsIbaDataSupport,
                             ClsIbaDataService clsIbaDataService,
                             ResourceLibraryService resourceLibraryService,
+                            IBADataService ibaDataService,
                             ObjectMapper objectMapper) {
         this.partMapper = partMapper;
         this.iterationMapper = iterationMapper;
@@ -98,6 +102,7 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         this.clsIbaDataSupport = clsIbaDataSupport;
         this.clsIbaDataService = clsIbaDataService;
         this.resourceLibraryService = resourceLibraryService;
+        this.ibaDataService = ibaDataService;
         this.objectMapper = objectMapper;
     }
 
@@ -118,6 +123,11 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
 
     @Override
     public SoftTypeInstanceResult createInstance(TypeDefinition type, Map<String, Object> payload) {
+        // BUG-2 修复（2026-11-28）：名称非空校验 —— 接口直调空名/纯空白此前直接落库
+        String name = payload != null ? ibaDataSupport.getString(payload, "name") : null;
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("名称不能为空");
+        }
         Part part = objectMapper.convertValue(payload, Part.class);
         // 以软类型编码落库，保证软类型身份不被宿主根类型覆盖
         part.setTypeDefinitionCode(type.getCode());
@@ -288,6 +298,9 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         part.setStageOid(normalizeOid(part.getStageOid()));
 
         numberService.generateNumberIfNeeded(part, part.getTypeDefinitionCode(), context);
+        // BUG-2 修复（2026-11-28）：租户内料号查重 —— 同规格重复创建不再双双入库。
+        // 存量导入数据已有历史重号，数据库层唯一索引等清完存量再上；创建路径先拦新重号。
+        ensureNumberNotExists(part);
         partMapper.insert(part);
 
         PartIteration iter = new PartIteration();
@@ -320,6 +333,23 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         iterationMapper.insert(iter);
 
         return part;
+    }
+
+    /**
+     * 租户内料号查重（2026-11-28 BUG-2）：同规格重复创建拦截。
+     *
+     * <p>B05 规则没有流水段，同规格建两次会生成完全相同的编号；落库前必须查一次。
+     * 编号为空（未绑定规则的实体）不拦。
+     */
+    private void ensureNumberNotExists(Part part) {
+        if (part.getNumber() == null || part.getNumber().trim().isEmpty()) {
+            return;
+        }
+        String number = part.getNumber().trim();
+        int dup = partMapper.countByNumber(number, TenantContext.get());
+        if (dup > 0) {
+            throw new IllegalArgumentException("料号 '" + number + "' 已存在，同规格部件请勿重复创建");
+        }
     }
 
     @Override
@@ -375,7 +405,12 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         copy.setCreatedAt(LocalDateTime.now());
         copy.setUpdatedAt(LocalDateTime.now());
         copy.setCreator(source.getCreator());
-        numberService.generateNumberIfNeeded(copy, copy.getTypeDefinitionCode());
+        // B05 规则全是 FORM_FIELD 段：另存为没有表单可填，必须从源件的实体 IBA 取回
+        // 六个编码段值，否则会拼出 "T---P-" 半截号（2026-11-28 修复；源件没存段值时
+        // FormFieldValueProvider 会给出明确报错，不再静默写脏编号）。
+        Map<String, Object> numberContext = ibaDataService.getValues(IBA_ENTITY_TYPE, sourceOid);
+        numberService.generateNumberIfNeeded(copy, copy.getTypeDefinitionCode(), numberContext);
+        ensureNumberNotExists(copy);
         partMapper.insert(copy);
 
         // 2. 复制最新 iteration 到新主对象（初始 iteration=1，复制 unit/source/view）

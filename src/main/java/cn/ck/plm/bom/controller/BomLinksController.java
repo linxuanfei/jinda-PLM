@@ -40,7 +40,12 @@ public class BomLinksController {
 
     @PostMapping
     public ApiResponse<BomLinks> create(@RequestBody BomLinks bomLinks) {
-        return ApiResponse.ok(bomLinksService.create(bomLinks));
+        // 与 update 同口径：业务校验失败折成 code=400 + 可读原因，不让 Spring 兜底成 500
+        try {
+            return ApiResponse.ok(bomLinksService.create(bomLinks));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ApiResponse.fail(400, e.getMessage());
+        }
     }
 
     /**

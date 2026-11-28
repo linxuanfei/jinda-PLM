@@ -42,5 +42,8 @@ public interface PartMapper {
     /** 统计绑定了指定分类的零组件数量 */
     int countByClassificationOid(@Param("classificationOid") String classificationOid);
 
+    /** 按编号统计（租户内料号查重，2026-11-28 BUG-2） */
+    int countByNumber(@Param("number") String number, @Param("tenantOid") String tenantOid);
+
     List<Part> selectAll();
 }

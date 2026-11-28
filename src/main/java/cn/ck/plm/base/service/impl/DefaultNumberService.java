@@ -258,8 +258,13 @@ public class DefaultNumberService implements NumberService {
             if (generated != null) {
                 entity.setNumber(generated);
             }
+        } catch (RuntimeException e) {
+            // 2026-11-28 修复：编号生成失败不再静默吞掉。
+            // 静默 = 部件以 number=NULL / 半截号落库（主数据污染）；必须 fail fast，
+            // 由调用方事务回滚并给用户可读错误（PartController 会把 IllegalArgumentException 折成 400）。
+            throw e;
         } catch (Exception e) {
-            log.warn("编号生成失败，跳过: typeCode={}, error={}", typeCode, e.getMessage());
+            throw new IllegalStateException("编号生成失败: typeCode=" + typeCode + ", " + e.getMessage(), e);
         }
     }
 
@@ -331,7 +336,16 @@ public class DefaultNumberService implements NumberService {
                 log.warn("未找到段类型 '{}' 对应的 Provider (段oid={})", type, seg.getOid());
             }
         }
-        return sb.toString();
+        // 2026-11-28（BUG-3 边界）：生成结果空 / 超长直接报错，不再落脏编号。
+        // ck_part.number 列只有 VARCHAR(100)，超长插入会 500 且报错难懂。
+        String code = sb.toString();
+        if (code.isBlank()) {
+            throw new IllegalStateException("编码规则生成结果为空，无法落库");
+        }
+        if (code.length() > 100) {
+            throw new IllegalArgumentException("生成的编码超长（最多 100 字符，当前 " + code.length() + "）: " + code);
+        }
+        return code;
     }
 
     /**
