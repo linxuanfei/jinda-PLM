@@ -29,11 +29,18 @@ TYPE_BY_LETTER = {"W": "CONN_W", "Y": "CONN_Y", "T": "CONN_T", "B": "CONN_B", "P
                   "S": "CONN_S", "K": "CONN_K", "M": "CONN_M", "C": "CONN_C", "N": "CONN_N",
                   "D": "CONN_D", "U": "CONN_U"}
 
-PLACEHOLDERS = ["SM1504", "3.15", "SM1254", "C.35", "SM1004", "82J11A", "PART-202611-0063",
-                "WIRE-HARNESS", "CONNECTOR", "CONN-SMD", "CONN-WAFER", "CONN-HOUSING",
+# 容器锚点件（系列/型号创建时由 ContainerPartProvisioner 自动生成，编号=容器 code）
+# 绝不进删除名单 —— 2026-11-28 复盘：本清单曾含 PART-202611-0063 / WIRE-HARNESS / CONNECTOR
+# 与 6 个客户系列码，误删了容器同名件锚点。迁移只删「CONN-*/HA-* 演示件」这类真占位。
+CONTAINER_ANCHORS = {"1.25T-1", "WIRE-HARNESS", "CONNECTOR", "SM1254", "SM1004", "SM1504",
+                     "82J11A", "3.15", "C.35"}
+PLACEHOLDERS = ["CONN-SMD", "CONN-WAFER", "CONN-HOUSING",
                 "CONN-TERMINAL", "CONN-OTHER", "HARNESS", "HA-APPLIANCE", "HA-MEDICAL",
                 "HA-TELECOM", "HA-AUTO", "HA-INDUSTRIAL", "HA-OTHER"]
 REAL_HARNESS = "SM1004P110H-2254S"
+
+# 单租户口径（防误伤）：所有直连 psql 的 ck_part 语句都必须带本租户条件
+TENANT = "f91b1946-f4cc-44ff-a32e-46fb184ee109"
 
 KEEP_UNCHANGED = ["1.25T-1-LT-6A-9T-B", "JD56LED88-110010311-OP", "ST-4.8-TM1-A2-S-0.8"]
 
@@ -102,16 +109,21 @@ def ensure_material_type():
 
 def main():
     login()
-    before = int(psql("select count(*) from ck_part;")[0])
+    before = int(psql(f"select count(*) from ck_part where tenant_oid='{TENANT}';")[0])
     print(f"迁移前料号总数：{before}")
 
     material_oid = ensure_material_type()
     print("原材料类型就绪")
 
-    rows = psql("select oid, number, name, coalesce(cls_oid,'') from ck_part where type_definition_code='PART';")
+    rows = psql(f"select oid, number, name, coalesce(cls_oid,''), coalesce(container_type,'') "
+                f"from ck_part where type_definition_code='PART' and tenant_oid='{TENANT}';")
     plan = {"typed": {}, "material": [], "delete": [], "harness": None, "keep": []}
     for line in rows:
-        oid, num, name, cls = line.split("|")
+        oid, num, name, cls, container_type = line.split("|")
+        if container_type:
+            # 容器锚点件（ContainerPartProvisioner 自动生成）：永不删除、不改类型
+            plan["keep"].append(num)
+            continue
         if num in KEEP_UNCHANGED:
             plan["keep"].append(num)
             continue
@@ -139,19 +151,19 @@ def main():
     moved = 0
     for code, oids in plan["typed"].items():
         in_list = ",".join(f"'{o}'" for o in oids)
-        psql(f"update ck_part set type_definition_code='{code}' where oid in ({in_list});")
+        psql(f"update ck_part set type_definition_code='{code}' where oid in ({in_list}) and tenant_oid='{TENANT}';")
         moved += len(oids)
         print(f"  → {code}: {len(oids)}")
 
     # 2) 原材料改类型
     if plan["material"]:
         in_list = ",".join(f"'{o}'" for o in plan["material"])
-        psql(f"update ck_part set type_definition_code='CONN_MATERIAL' where oid in ({in_list});")
+        psql(f"update ck_part set type_definition_code='CONN_MATERIAL' where oid in ({in_list}) and tenant_oid='{TENANT}';")
         print(f"  → CONN_MATERIAL: {len(plan['material'])}")
 
     # 3) 线束真件归位
     if plan["harness"]:
-        psql(f"update ck_part set type_definition_code='HARNESS_PRODUCT' where oid='{plan['harness']}';")
+        psql(f"update ck_part set type_definition_code='HARNESS_PRODUCT' where oid='{plan['harness']}' and tenant_oid='{TENANT}';")
         tree = api("GET", "/classifications/tree")[1].get("data") or []
         target = None
 
@@ -163,7 +175,7 @@ def main():
                 find(n.get("children") or [], ident)
         find(tree, "jdh-product")
         if target:
-            psql(f"update ck_part set cls_oid='{target}' where oid='{plan['harness']}';")
+            psql(f"update ck_part set cls_oid='{target}' where oid='{plan['harness']}' and tenant_oid='{TENANT}';")
         print(f"  → {REAL_HARNESS} 归位 HARNESS_PRODUCT")
 
     # 4) 删除占位件（走接口，级联清理迭代）

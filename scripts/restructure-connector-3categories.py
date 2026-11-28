@@ -77,6 +77,10 @@ def api(method, path, payload=None):
     return r.status_code, b
 
 
+# 单租户口径（防误伤）：所有直连 psql 的 ck_part 语句都必须带本租户条件
+TENANT = "f91b1946-f4cc-44ff-a32e-46fb184ee109"
+
+
 def psql(sql, tuples_only=True):
     """执行 SQL（分类改挂走 SQL：PUT /parts/{oid} 是部分更新，会把 type_definition_code 等字段清空）。"""
     args = ["docker", "exec", "plm-app-db", "psql", "-U", "plm", "-d", "ck_plm"]
@@ -169,7 +173,7 @@ def main():
     # 3) 料号按第④码归档（只动当前挂在「连接器」节点上的）
     idx = tree_index()
     target_oid = {k: idx[v]["oid"] for k, v in TYPE_NODE.items() if v in idx}
-    rows = psql(f"select oid, number from ck_part where cls_oid='{conn_oid}';")
+    rows = psql(f"select oid, number from ck_part where cls_oid='{conn_oid}' and tenant_oid='{TENANT}';")
     moved, unknown = 0, []
     groups = {}
     for line in rows:
@@ -182,14 +186,14 @@ def main():
         groups.setdefault(tgt, []).append(oid)
     for tgt, oids in groups.items():
         in_list = ",".join(f"'{o}'" for o in oids)
-        psql(f"update ck_part set cls_oid='{tgt}' where oid in ({in_list});")
+        psql(f"update ck_part set cls_oid='{tgt}' where oid in ({in_list}) and tenant_oid='{TENANT}';")
         moved += len(oids)
 
     # 4) 输出结果树 + 核对数量
     idx = tree_index()
 
     def count(cls_oid):
-        out = psql(f"select count(*) from ck_part where cls_oid='{cls_oid}';")
+        out = psql(f"select count(*) from ck_part where cls_oid='{cls_oid}' and tenant_oid='{TENANT}';")
         return int(out[0]) if out else 0
 
     print(f"\n改挂料号：{moved} 个；留在「连接器」待人工归类 {len(unknown)} 个：{unknown}")
