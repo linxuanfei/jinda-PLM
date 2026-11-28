@@ -53,6 +53,9 @@ public interface ChangeAffectedObjectMapper {
     /** 某张通告下的受影响对象总数（2026-11-28 演练 Bug3：派发前覆盖校验用） */
     int countByNotice(String noticeOid);
 
+    /** 还没归入任何变更任务的受影响对象数（task_oid 为空）——派发前校验用 */
+    int countUnassigned(String noticeOid);
+
     /** 该主对象当前被哪条未完成的变更占用（locked = TRUE），无则 null */
     ChangeAffectedObject selectActiveLock(String entityType, String entityOid);
 

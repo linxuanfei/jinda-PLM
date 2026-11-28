@@ -182,7 +182,18 @@ public class ChangeTaskServiceImpl implements ChangeTaskService {
     @Override
     public void assertDispatchable(String noticeOid) {
         if (isBlank(noticeOid)) return;
-        if (!mapper.selectByNotice(noticeOid).isEmpty()) return;   // 已有任务，无需拦截
+        if (!mapper.selectByNotice(noticeOid).isEmpty()) {
+            // 2026-11-28（演练 P1 补强）：任务存在还不够 —— 受影响对象必须都归入任务。
+            // 对象没归入（task_oid 为空）时，任务执行不了修订 → recordResultEntityLinks
+            // 无结果可写 → 子流程 entity set 0 行 → 「修订后的对象」状态节点炸 400。
+            // 在派发节点就拦「有 N 个对象未归入任务」，而不是到执行/评审节点才炸。
+            int unassigned = affectedMapper.countUnassigned(noticeOid);
+            if (unassigned > 0) {
+                throw new IllegalStateException("该通告有 " + unassigned
+                        + " 个受影响对象未归入变更任务：请先在「任务确认与派发」里把对象挂到任务上");
+            }
+            return;
+        }
         int affected = affectedMapper.countByNotice(noticeOid);
         if (affected > 0) {
             throw new IllegalStateException("该通告有 " + affected

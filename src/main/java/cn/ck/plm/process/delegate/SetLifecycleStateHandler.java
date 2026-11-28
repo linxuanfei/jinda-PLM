@@ -49,8 +49,13 @@ public class SetLifecycleStateHandler implements PlmServiceHandler {
                     + "」未配置目标状态（参数 state），请在设计器里选一个状态后再部署");
         }
         if (context.targets().isEmpty()) {
+            // 2026-11-28（演练 P1）：子流程里 targets 为空有两类可操作的原因 ——
+            // ①任务没挂受影响对象 / 还没执行修订（结果对象没写进实体关联）；
+            // ②流程发起时就没关联业务实体。把两类都说清，用户才知道去哪补。
             throw new PlmServiceException("节点「" + context.nodeName()
-                    + "」要设置状态，但该流程没有关联任何业务实体（ck_process_entity_set 无记录），无处可设");
+                    + "」要设置状态，但该流程没有关联任何业务实体（ck_process_entity_set 无记录）。"
+                    + "若来自变更任务：请确认受影响对象已归入本任务且修订已执行；"
+                    + "否则请检查流程发起时是否关联了业务对象");
         }
         for (PlmServiceTarget target : context.targets()) {
             try {
