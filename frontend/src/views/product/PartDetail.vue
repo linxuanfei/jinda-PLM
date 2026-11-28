@@ -2796,7 +2796,9 @@ const clsIbaEntries = computed(() => {
  */
 const isStructural = computed(() => {
   const c = (part.value?.typeDefinitionCode || '').toUpperCase()
-  return c.includes('STRUCT') || c === 'PART'
+  // 2026-11-28：连接器 12 个型态（CONN_W/Y/T/B/P/S/K/M/C/N/D/U）与原材料 CONN_MATERIAL
+  // 都是 rootType=PART 的结构件；只认 PART 会让这些类型的「CAD 描述」页签整块空白。
+  return c.includes('STRUCT') || c === 'PART' || c.startsWith('CONN_')
 })
 
 /** 是否为电子元器件 */
