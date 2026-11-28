@@ -179,20 +179,25 @@
             </a-row>
             <!-- FORM_FIELD → 字段名 / 前缀 / 后缀 / 默认值 / 值映射 -->
             <a-row v-if="seg.segmentType === 'FORM_FIELD'" :gutter="8" style="margin-top:6px; padding-left:28px">
-              <a-col :span="6">
+              <a-col :span="5">
                 <a-input v-model:value="seg.ffField" size="small" placeholder="表单字段名，如 pins" />
               </a-col>
-              <a-col :span="3">
+              <a-col :span="2">
                 <a-input v-model:value="seg.ffPrefix" size="small" placeholder="前缀" />
               </a-col>
-              <a-col :span="3">
+              <a-col :span="2">
                 <a-input v-model:value="seg.ffSuffix" size="small" placeholder="后缀，如 P" />
               </a-col>
-              <a-col :span="3">
+              <a-col :span="2">
                 <a-input v-model:value="seg.ffDefault" size="small" placeholder="默认值" />
               </a-col>
-              <a-col :span="9">
+              <a-col :span="7">
                 <a-input v-model:value="seg.ffMap" size="small" placeholder='值映射 JSON（可选），如 {"1.25mm":"1.25T"}' />
+              </a-col>
+              <a-col :span="4">
+                <a-tooltip title="勾上=出号时必须填该字段；不勾=可留空（段值空则整段跳过）">
+                  <a-checkbox v-model:checked="seg.ffRequired">必填</a-checkbox>
+                </a-tooltip>
               </a-col>
             </a-row>
           </div>
@@ -423,6 +428,7 @@ async function openEdit(record) {
           ffPrefix: s.config ? (() => { try { return JSON.parse(s.config).prefix || '' } catch { return '' } })() : '',
           ffSuffix: s.config ? (() => { try { return JSON.parse(s.config).suffix || '' } catch { return '' } })() : '',
           ffDefault: s.config ? (() => { try { return JSON.parse(s.config).default || '' } catch { return '' } })() : '',
+          ffRequired: s.config ? (() => { try { return JSON.parse(s.config).optional !== true } catch { return true } })() : true,
           ffMap: s.config ? (() => { try { const m = JSON.parse(s.config).map; return m ? JSON.stringify(m) : '' } catch { return '' } })() : ''
         }))
       }
@@ -531,11 +537,22 @@ async function handleSave() {
         description: s.description || null,
         config: (() => {
           if (s.segmentType === 'FORM_FIELD') {
+            // 以原 config 为底合并：保留 compat / previewPlaceholder 等后台看不到的扩展键，
+            // 否则在后台点一次保存会把它们抹掉（2026-11-28）
+            let base = {}
+            try { base = s.config ? JSON.parse(s.config) : {} } catch { base = {} }
             const cfg = {
+              ...base,
               field: (s.ffField || '').trim(),
               prefix: s.ffPrefix || '',
               suffix: s.ffSuffix || '',
               default: s.ffDefault || ''
+            }
+            // 必填开关：勾必填 = 去掉 optional；不勾 = optional:true（段值可空、整段跳过）
+            if (s.ffRequired) {
+              delete cfg.optional
+            } else {
+              cfg.optional = true
             }
             if (s.ffMap && s.ffMap.trim()) cfg.map = JSON.parse(s.ffMap)
             return JSON.stringify(cfg)
