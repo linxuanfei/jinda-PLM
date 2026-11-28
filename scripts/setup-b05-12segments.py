@@ -39,7 +39,7 @@ def login():
     TOKEN = b["data"]["token"]
 
 
-def ff(field, label, sort, prefix=None, suffix=None, default=None, optional=False):
+def ff(field, label, sort, prefix=None, suffix=None, default=None, optional=False, compat=False):
     cfg = {"field": field, "label": label}
     if prefix:
         cfg["prefix"] = prefix
@@ -49,6 +49,9 @@ def ff(field, label, sort, prefix=None, suffix=None, default=None, optional=Fals
         cfg["default"] = default
     if optional:
         cfg["optional"] = True
+    if compat:
+        # 兼容段（旧料号另存为用）：不在新建表单的编号预览里显示，避免用户以为是必填编号位
+        cfg["compat"] = True
     return {"segmentType": "FORM_FIELD", "sortOrder": sort,
             "config": json.dumps(cfg, ensure_ascii=False), "description": label}
 
@@ -64,7 +67,7 @@ def sep(sort, conditional=False):
 # 17 段规则（12 个编码位 + 条件分隔符 + 旧后缀兼容段）
 RULE = {
     "code": "PART_B05",
-    "name": "连接器部件编号（B05 十二段）",
+    "name": "津达连接器编号（B05 十二段）",
     "enabled": True,
     "segments": [
         ff("pitch", "①P距", 1),
@@ -83,7 +86,7 @@ RULE = {
         ff("seg10", "⑩段", 14, optional=True),
         ff("seg11", "⑪段", 15, optional=True),
         ff("seg12", "⑫段", 16, prefix="-", optional=True),
-        ff("suffix", "旧后缀（另存为兼容）", 17, prefix="-", optional=True),
+        ff("suffix", "旧后缀（另存为兼容）", 17, prefix="-", optional=True, compat=True),
     ],
 }
 

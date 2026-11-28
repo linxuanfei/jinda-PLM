@@ -61,23 +61,38 @@
       wrap-class-name="part-create-modal"
       :body-style="{ maxHeight: 'calc(100vh - 160px)', overflowY: 'auto', padding: '12px 16px 16px' }"
     >
-      <!-- 线束：12 类型选择；连接器：固定 PART -->
+      <!-- 线束：12 类型选择；连接器：固定 PART（显示名 2026-11-28 由「连接器部件」改为「津达连接器」） -->
       <div style="margin-bottom: 8px">
         <span style="color: #8c8c8c">料号类型</span>
-        <a-select
-          v-if="scope === 'HARNESS'"
-          v-model:value="selectedTypeCode"
-          style="width: 100%; margin-top: 4px"
-          placeholder="请选择线束料号类型（按 2026 版编码原则自动编号）"
-          :options="typeOptions"
-          show-search
-          :filter-option="filterTypeOption"
-          @change="onTypeChange"
-        />
+        <a-spin v-if="scope === 'HARNESS'" :spinning="typesLoading" size="small">
+          <a-select
+            v-model:value="selectedTypeCode"
+            style="width: 100%; margin-top: 4px"
+            placeholder="请选择线束料号类型（按 2026 版编码原则自动编号）"
+            :options="typeOptions"
+            :disabled="typesLoading"
+            :not-found-content="typesLoading ? '类型加载中…' : '暂无可用类型，重开弹窗会重新加载'"
+            show-search
+            :filter-option="filterTypeOption"
+            @change="onTypeChange"
+          />
+          <div class="pl-type-hint">
+            线束料号按各类型的 2026 版线束编码原则自动编号：选类型后自动带出该类型的编码规则，逐段填表即可（编号=只读预览）
+          </div>
+        </a-spin>
         <div v-else class="pl-fixed-type">
-          <a-tag color="blue">连接器部件（PART）</a-tag>
-          <span class="pl-fixed-hint">按 B05 编码原则自动生成料号</span>
+          <a-tag color="blue">津达连接器（PART）</a-tag>
+          <span class="pl-fixed-hint">按 B05 编码原则自动生成料号（12 段：P距/大类-流水-型态型态码材料-⋯）</span>
         </div>
+      </div>
+
+      <!-- 线束：选中类型后亮出该类型绑定的编码原则（2026-11-28 用户反馈：弹窗里看不到编码原则） -->
+      <div v-if="scope === 'HARNESS' && selectedTypeCode" style="margin: 0 0 8px 0">
+        <a-tag v-if="selectedRuleCode" color="purple">
+          编码原则：{{ selectedRuleCode }}<template v-if="selectedRuleName"> · {{ selectedRuleName }}</template>
+        </a-tag>
+        <a-tag v-else-if="ruleLoading" color="default">编码原则加载中…</a-tag>
+        <a-tag v-else color="warning">该类型未绑定编码规则，料号需手工填写</a-tag>
       </div>
 
       <a-divider v-if="selectedTypeCode" style="margin: 12px 0" />
@@ -116,7 +131,7 @@ import PartRowActionMenu from '@/components/PartRowActionMenu.vue'
 import {
   getLibraryParts, createPart, getResourceRoot,
   getTypeDefinitionTree, getTypeClassificationLink,
-  getClassificationByIdentifier,
+  getClassificationByIdentifier, getTypeNumberRuleLink, getNumberRule,
 } from '@/api'
 
 const props = defineProps({
@@ -130,7 +145,7 @@ const HARNESS_TYPE_CODES = [
   'HEADER_PURCH', 'CONNECTOR_PURCH', 'SLEEVE', 'ELEC_COMPONENT', 'TOOLING', 'RESIN', 'AUX_MATERIAL',
 ]
 const TYPE_NAME_MAP = {
-  PART: '连接器部件',
+  PART: '津达连接器',
   HARNESS_PRODUCT: '线束成品',
   HARNESS_SEMI: '线束半成品',
   WIRE: '线材',
@@ -184,15 +199,17 @@ const resourceRootOid = ref('')
 const typeOptions = ref([])
 const typeTreePartChildren = ref([]) // PART 节点下全部子类型（含线束 12 类）
 const connectorClsOid = ref('')
+const typesLoading = ref(false)
+const typesLoaded = ref(false)
+// 线束：选中类型绑定的编码原则（规则 code + 名称），2026-11-28 用户要求弹窗里能看到编码原则
+const ruleLoading = ref(false)
+const selectedRuleCode = ref('')
+const selectedRuleName = ref('')
 
-async function loadBase() {
-  try {
-    const rootRes = await getResourceRoot()
-    if (rootRes?.code === 200 && rootRes.data) {
-      resourceRootOid.value = rootRes.data.oid || ''
-    }
-  } catch { /* 企业资源根未初始化时保持空 */ }
-
+/** 只加载类型树（企业资源根/分类缺失不影响类型下拉） */
+async function loadTypes() {
+  if (typesLoading.value) return
+  typesLoading.value = true
   try {
     const res = await getTypeDefinitionTree()
     const tree = Array.isArray(res?.data) ? res.data : (res?.data ? [res.data] : [])
@@ -207,7 +224,27 @@ async function loadBase() {
         .filter(c => HARNESS_TYPE_CODES.includes(c.code))
         .map(c => ({ label: `${c.name || c.code}（${c.code}）`, value: c.code, oid: c.oid }))
     }
-  } catch { /* 类型树加载失败时弹窗内无类型可选 */ }
+    typesLoaded.value = true
+  } catch { /* 类型树加载失败时弹窗内无类型可选，openCreate 会重试 */ } finally {
+    typesLoading.value = false
+  }
+}
+
+/** 弹窗打开时兜底：类型还没到就重拉一次（用户点得快时不会看到空下拉） */
+async function ensureTypes() {
+  if (typesLoaded.value && typeOptions.value.length) return
+  await loadTypes()
+}
+
+async function loadBase() {
+  try {
+    const rootRes = await getResourceRoot()
+    if (rootRes?.code === 200 && rootRes.data) {
+      resourceRootOid.value = rootRes.data.oid || ''
+    }
+  } catch { /* 企业资源根未初始化时保持空 */ }
+
+  await loadTypes()
 
   if (isConnector.value) {
     try {
@@ -250,12 +287,16 @@ const formContext = computed(() => ({
 function openCreate() {
   createVisible.value = true
   selectedClsOid.value = ''
+  selectedRuleCode.value = ''
+  selectedRuleName.value = ''
   if (isConnector.value) {
     selectedTypeCode.value = 'PART'
     selectedClsOid.value = connectorClsOid.value
   } else {
     selectedTypeCode.value = ''
     selectedTypeOid.value = ''
+    // 用户点得快时类型树可能还没回来：打开就兜底重拉一次（不再出现空下拉）
+    ensureTypes()
   }
   form.value = {
     name: '',
@@ -274,6 +315,8 @@ function onTypeChange(code) {
   const opt = typeOptions.value.find(o => o.value === code)
   selectedTypeOid.value = opt?.oid || ''
   selectedClsOid.value = ''
+  selectedRuleCode.value = ''
+  selectedRuleName.value = ''
   if (!code) return
   // 线束类型：分类取「类型-分类绑定」（setup-jinda-harness 已为 12 类型绑定）
   if (opt?.oid) {
@@ -282,6 +325,24 @@ function onTypeChange(code) {
         selectedClsOid.value = res.data.classificationOid
       }
     }).catch(() => {})
+    // 编码原则：类型绑定的编号规则（弹窗里直接亮出来，不用翻后台）
+    ruleLoading.value = true
+    getTypeNumberRuleLink(opt.oid).then(res => {
+      const link = res?.data || res
+      if (res?.code === 200 || link?.numberRuleCode) {
+        selectedRuleCode.value = link?.numberRuleCode || ''
+        selectedRuleName.value = link?.ruleName || ''
+        // 规则名不在 link 里，补查一次规则详情（只用来把编码原则显示成人话）
+        if (selectedRuleCode.value) {
+          getNumberRule(selectedRuleCode.value).then(r2 => {
+            const rule = r2?.data || r2
+            if (rule?.name) selectedRuleName.value = rule.name
+          }).catch(() => {})
+        }
+      }
+    }).catch(() => { /* 未绑定规则时提示手工填写 */ }).finally(() => {
+      ruleLoading.value = false
+    })
   }
 }
 
@@ -367,5 +428,11 @@ onMounted(() => {
 .pl-fixed-hint {
   color: #8c8c8c;
   font-size: 13px;
+}
+.pl-type-hint {
+  margin-top: 6px;
+  color: #8c8c8c;
+  font-size: 12px;
+  line-height: 1.5;
 }
 </style>

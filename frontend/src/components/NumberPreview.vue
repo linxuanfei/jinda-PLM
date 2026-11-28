@@ -74,12 +74,21 @@ const previewCode = computed(() => {
       case 'FORM_FIELD': {
         try {
           const cfg = typeof seg.config === 'string' ? JSON.parse(seg.config) : (seg.config || {})
+          // 兼容段（旧料号另存为用，config.compat=true）不进新建预览，避免被当成编号位
+          if (cfg.compat) return ''
           const field = cfg.field
           let v = field && props.formData ? props.formData[field] : ''
           v = v == null ? '' : String(v).trim()
           if (!v) v = cfg.default != null ? String(cfg.default) : ''
           if (v && cfg.map && Object.prototype.hasOwnProperty.call(cfg.map, v)) v = String(cfg.map[v])
-          if (!v) return cfg.previewPlaceholder || ('{' + (field || '字段') + '}')
+          if (!v) {
+            // 未填字段占位：优先用段配置里的中文标签（如「芯线数(01-11)」→【芯线数】），
+            // 比裸 {core2} 好懂 —— 2026-11-28 用户反馈「线束看不到编码原则」。
+            if (cfg.previewPlaceholder) return cfg.previewPlaceholder
+            const lbl = String(cfg.label || field || '字段')
+            const short = lbl.split('(')[0].split('（')[0].trim()
+            return '【' + short + '】'
+          }
           return `${cfg.prefix || ''}${v}${cfg.suffix || ''}`
         } catch { return '' }
       }
