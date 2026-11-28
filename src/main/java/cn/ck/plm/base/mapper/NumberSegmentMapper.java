@@ -41,6 +41,17 @@ public interface NumberSegmentMapper {
     int incrementCurrentValue(String oid);
 
     /**
+     * 原子递增并一步取回新值（UPDATE ... RETURNING）。
+     *
+     * <p>2026-11-28：B05 末尾启用 SERIAL 流水段后，并发建件下「先 increment 再 select」
+     * 两步之间可能插入另一个事务的递增，两个线程取到同一个值 → 重号。
+     * 本方法用单条 UPDATE...RETURNING 消除该窗口。
+     *
+     * @return 递增后的 current_value；行不存在或数据库不支持 RETURNING 时返回 null
+     */
+    Integer incrementAndGetCurrentValue(String oid);
+
+    /**
      * 重置指定 SERIAL 段的流水号为起始值。
      *
      * @param oid SERIAL 段的 oid

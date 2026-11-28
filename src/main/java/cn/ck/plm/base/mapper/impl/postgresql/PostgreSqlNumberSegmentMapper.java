@@ -98,6 +98,12 @@ public interface PostgreSqlNumberSegmentMapper extends NumberSegmentMapper {
     int incrementCurrentValue(@Param("oid") String oid);
 
     @Override
+    // 注意必须用 @Select：MyBatis 的 @Update 走 getUpdateCount()，拿不到 RETURNING 的值
+    // （返回 -1，曾导致流水段生成 "-001" 双横杠半截号）。@Select 会把 RETURNING 首列映射为返回值。
+    @Select("UPDATE ck_number_segment SET current_value = COALESCE(current_value, 0) + 1 WHERE oid = #{oid} RETURNING current_value")
+    Integer incrementAndGetCurrentValue(@Param("oid") String oid);
+
+    @Override
     @Update("UPDATE ck_number_segment SET current_value = #{startValue} WHERE oid = #{oid}")
     int resetCurrentValue(@Param("oid") String oid, @Param("startValue") int startValue);
 }

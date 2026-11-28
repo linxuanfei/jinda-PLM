@@ -37,15 +37,14 @@ public class SerialValueProvider implements SegmentValueProvider {
     public String generate(NumberSegment segment, boolean increment) {
         int serialValue;
         if (increment) {
-            // 原子递增
-            segmentMapper.incrementCurrentValue(segment.getOid());
-            NumberSegment updated = segmentMapper.selectByOid(segment.getOid());
-            Integer updatedVal = updated != null ? updated.getCurrentValue() : null;
-            Integer currentVal = segment.getCurrentValue();
+            // 2026-11-28：原子一步取回（UPDATE ... RETURNING）。
+            // 原来的「increment 后 select」两步之间可能插入另一个事务的递增，
+            // 并发建件会拿到同一个值 → 重号（B05 已启用 SERIAL 流水段，此窗口成为真实风险）。
+            Integer updatedVal = segmentMapper.incrementAndGetCurrentValue(segment.getOid());
             if (updatedVal != null) {
                 serialValue = updatedVal;
-            } else if (currentVal != null) {
-                serialValue = currentVal;
+            } else if (segment.getCurrentValue() != null) {
+                serialValue = segment.getCurrentValue();
             } else {
                 serialValue = segment.getSerialStart() != null ? segment.getSerialStart() : 1;
             }

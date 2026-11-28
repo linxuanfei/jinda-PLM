@@ -336,9 +336,10 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
     }
 
     /**
-     * 租户内料号查重（2026-11-28 BUG-2）：同规格重复创建拦截。
+     * 租户内料号查重（2026-11-28 BUG-2）：落库前最后一道闸。
      *
-     * <p>B05 规则没有流水段，同规格建两次会生成完全相同的编号；落库前必须查一次。
+     * <p>B05 自 2026-11-28 起末尾带 SERIAL 流水段，正常创建不会撞号；查重仍是必要兜底
+     * （并发窗口、规则配置被改坏、历史脚本直插等），配合数据库唯一索引双层拦截。
      * 编号为空（未绑定规则的实体）不拦。
      */
     private void ensureNumberNotExists(Part part) {
@@ -410,13 +411,12 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         // FormFieldValueProvider 会给出明确报错，不再静默写脏编号）。
         Map<String, Object> numberContext = ibaDataService.getValues(IBA_ENTITY_TYPE, sourceOid);
         numberService.generateNumberIfNeeded(copy, copy.getTypeDefinitionCode(), numberContext);
-        // B05 规则没有流水段：另存为会生成与源件完全相同的编号。此时必须给用户明确指引，
-        // 而不是静默落重号（2026-11-28）。等 B05 增加流水/区分段后，另存为可正常产生新号。
+        // 2026-11-28 起 B05 末尾有 SERIAL 流水段：另存为会按流水自动出新号，正常场景不会撞号。
+        // 下面这条查重是兜底（异常并发/规则被改坏时的最后一道闸），文案不再提「没有流水段」。
         if (copy.getNumber() != null && !copy.getNumber().trim().isEmpty()
                 && partMapper.countByNumber(copy.getNumber().trim(), TenantContext.get()) > 0) {
             throw new IllegalArgumentException("另存为无法落库：料号 '" + copy.getNumber().trim()
-                    + "' 已存在 —— B05 编码规则没有流水段，同规格部件只能有一个料号；"
-                    + "如需复制部件，请用「新建」并修改 B05 段字段（间距/系列号/型态/型态码/P数/后缀）");
+                    + "' 已存在，请稍后重试或检查编码规则配置");
         }
         partMapper.insert(copy);
 

@@ -116,6 +116,59 @@ public class DefaultNumberService implements NumberService {
         numberMapper.update(number);
         log.info("编码规则更新成功: {}", code);
 
+        // 2026-11-28【高】修复：全量删段重插会重建 SERIAL 段 oid、流水 current_value 归零，
+        // 编辑一次规则编号就重号。这里先把旧段的流水值搬到新段再落库。
+        // 【中】补强（2026-11-28 审查复核）：搬迁不要依赖 sortOrder 对位 —— 编辑时在 SERIAL 段
+        // 前面增/删任意段会让序号整体偏移、旧值匹配不到又归零。规则里通常只有一条 SERIAL 段：
+        // 新旧各恰有一条时直接搬迁该值；多条时才退回到「类型+序号」对位。
+        List<NumberSegment> oldSegments = segmentMapper.selectByRuleCode(code);
+        NumberSegment oldSerialSeg = null;
+        if (oldSegments != null) {
+            for (NumberSegment old : oldSegments) {
+                if ("SERIAL".equals(old.getSegmentType())) {
+                    if (oldSerialSeg == null) {
+                        oldSerialSeg = old;
+                    } else {
+                        oldSerialSeg = null; // 旧规则不止一条 SERIAL，放弃唯一特判
+                        break;
+                    }
+                }
+            }
+        }
+        NumberSegment newSerialSeg = null;
+        if (number.getSegments() != null) {
+            for (NumberSegment seg : number.getSegments()) {
+                if ("SERIAL".equals(seg.getSegmentType())) {
+                    if (newSerialSeg == null) {
+                        newSerialSeg = seg;
+                    } else {
+                        newSerialSeg = null;
+                        break;
+                    }
+                }
+            }
+        }
+        if (oldSerialSeg != null && newSerialSeg != null && oldSerialSeg.getCurrentValue() != null) {
+            // 新旧各只有一条 SERIAL：直接搬迁流水值，与段位置无关
+            newSerialSeg.setCurrentValue(oldSerialSeg.getCurrentValue());
+        } else if (oldSegments != null && number.getSegments() != null) {
+            // 多条 SERIAL 的规则：退回「类型+序号」对位搬迁
+            Map<String, Integer> oldSerialValues = new java.util.HashMap<>();
+            for (NumberSegment old : oldSegments) {
+                if ("SERIAL".equals(old.getSegmentType()) && old.getCurrentValue() != null) {
+                    oldSerialValues.put(old.getSegmentType() + "#" + old.getSortOrder(), old.getCurrentValue());
+                }
+            }
+            for (NumberSegment seg : number.getSegments()) {
+                if ("SERIAL".equals(seg.getSegmentType())) {
+                    Integer oldCv = oldSerialValues.get(seg.getSegmentType() + "#" + seg.getSortOrder());
+                    if (oldCv != null) {
+                        seg.setCurrentValue(oldCv);
+                    }
+                }
+            }
+        }
+
         // 全量替换段：删除旧段 → 插入新段
         segmentMapper.deleteByRuleCode(code);
         saveSegments(number);
@@ -286,7 +339,18 @@ public class DefaultNumberService implements NumberService {
             if ("SERIAL".equals(seg.getSegmentType())) {
                 if (seg.getSerialStart() == null) seg.setSerialStart(1);
                 if (seg.getSerialLength() == null) seg.setSerialLength(4);
-                if (seg.getCurrentValue() == null) seg.setCurrentValue(seg.getSerialStart());
+                // 2026-11-28【低】补强（审查复核）：段参数校验 ——
+                // serialStart 为负时「serialStart-1」更负，%0Nd 会输出带负号的畸形段（如 -001 叠连字符）。
+                if (seg.getSerialStart() < 0) {
+                    throw new IllegalArgumentException("编码规则流水起始值不能为负数（段序号 " + seg.getSortOrder() + "）");
+                }
+                if (seg.getSerialLength() < 1 || seg.getSerialLength() > 10) {
+                    throw new IllegalArgumentException("编码规则流水位数需在 1~10 之间（段序号 " + seg.getSortOrder() + "）");
+                }
+                // 2026-11-28【中】修复：初始值 = 起始值 - 1。
+                // 生成时先原子 +1 再取值，若初始为 serialStart(1)，第一个号会直接跳到 0002。
+                // 置为 serialStart-1 后，首次生成正好得到起始值（1 → 0001）。
+                if (seg.getCurrentValue() == null) seg.setCurrentValue(seg.getSerialStart() - 1);
             }
             // 逐行插入而不是 batchInsert：多行 INSERT 会被租户拦截器在列尾追加一个
             // tenant_oid 值，导致「列数 16 / 占位符 15」失配（上游遗留 bug）。
