@@ -221,7 +221,8 @@ async function load() {
 }
 
 function openDetail(record) {
-  router.push(`/product/part/${record.oid}`)
+  // 详情路由是 /part/:oid（MainLayout 子路由），别写成 /product/part/——那样匹配不到路由，点了没反应
+  router.push(`/part/${record.oid}`)
 }
 
 function fmt(str) {
