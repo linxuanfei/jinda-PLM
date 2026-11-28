@@ -73,6 +73,8 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
     private final ResourceLibraryService resourceLibraryService;
     private final IBADataService ibaDataService;
     private final ObjectMapper objectMapper;
+    /** 版本级数据复制（BOM/关联文档/工程数据关联/分类 IBA）—— 与检出共用同一实现 */
+    private final PartVersionDataCloner versionDataCloner;
 
     public PartServiceImpl(PartMapper partMapper,
                             PartIterationMapper iterationMapper,
@@ -88,7 +90,8 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
                             ClsIbaDataService clsIbaDataService,
                             ResourceLibraryService resourceLibraryService,
                             IBADataService ibaDataService,
-                            ObjectMapper objectMapper) {
+                            ObjectMapper objectMapper,
+                            PartVersionDataCloner versionDataCloner) {
         this.partMapper = partMapper;
         this.iterationMapper = iterationMapper;
         this.typeDefinitionMapper = typeDefinitionMapper;
@@ -104,6 +107,7 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         this.resourceLibraryService = resourceLibraryService;
         this.ibaDataService = ibaDataService;
         this.objectMapper = objectMapper;
+        this.versionDataCloner = versionDataCloner;
     }
 
     // ==================== 能力宿主策略（SoftTypeInstanceCapability）====================
@@ -729,6 +733,12 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         }
         copy.setRevision(nextRevision);
         iterationMapper.insert(copy);
+
+        // 3. 把旧大版本上的版本级数据整份带到新大版本：BOM（含替代）+ 关联文档
+        //    + 工程数据关联 + 分类 IBA。不复制的话新版本一打开就是空结构，
+        //    用户得手工重搭 BOM、重挂规格书 —— 变更流程走不通。
+        versionDataCloner.cloneVersionData(currentIter.getOid(), copy.getOid(),
+                part.getClsOid(), cn.ck.plm.base.util.UserContext.get());
 
         log.info("新建视图版本成功: partOid={}, {}.{} -> {}.1", oid,
                 currentIter.getRevision(), currentIter.getIteration(), copy.getRevision());
