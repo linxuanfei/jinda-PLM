@@ -61,10 +61,10 @@
       wrap-class-name="part-create-modal"
       :body-style="{ maxHeight: 'calc(100vh - 160px)', overflowY: 'auto', padding: '12px 16px 16px' }"
     >
-      <!-- 线束：12 类型选择；连接器：固定 PART（显示名 2026-11-28 由「连接器部件」改为「津达连接器」） -->
+      <!-- 线束：12 类型选择；连接器：成品/半成品/配件 3 大类 → 12 型态（2026-11-28 用户拍板） -->
       <div style="margin-bottom: 8px">
-        <span style="color: #8c8c8c">料号类型</span>
         <a-spin v-if="scope === 'HARNESS'" :spinning="typesLoading" size="small">
+          <span style="color: #8c8c8c">料号类型</span>
           <a-select
             v-model:value="selectedTypeCode"
             style="width: 100%; margin-top: 4px"
@@ -80,14 +80,38 @@
             线束料号按各类型的 2026 版线束编码原则自动编号：选类型后自动带出该类型的编码规则，逐段填表即可（编号=只读预览）
           </div>
         </a-spin>
-        <div v-else class="pl-fixed-type">
-          <a-tag color="blue">津达连接器（PART）</a-tag>
-          <span class="pl-fixed-hint">按 B05 编码原则自动生成料号（12 段：P距/大类-流水-型态型态码材料-⋯）</span>
-        </div>
+        <template v-else>
+          <div style="display:flex; gap:12px">
+            <div style="flex:1">
+              <span style="color:#8c8c8c">大类</span>
+              <a-select
+                v-model:value="selectedCategory"
+                style="width:100%; margin-top:4px"
+                :options="categoryOptions"
+                @change="onCategoryChange"
+              />
+            </div>
+            <div style="flex:2">
+              <span style="color:#8c8c8c">型态</span>
+              <a-select
+                v-model:value="selectedTypeCode"
+                style="width:100%; margin-top:4px"
+                placeholder="请选择型态（针座/胶壳/端子…）"
+                :options="connectorTypeOptions"
+                :disabled="typesLoading"
+                :not-found-content="typesLoading ? '类型加载中…' : '该大类下暂无类型'"
+                @change="onTypeChange"
+              />
+            </div>
+          </div>
+          <div class="pl-type-hint">
+            连接器料号按 3 大类管理：成品（针座/胶壳/端子）、半成品（胶芯/端子PIN/铁壳/卡钩/锁扣/盖子/嵌件）、配件（拉扣/套子）；每型态按 B05 编码原则自动编号
+          </div>
+        </template>
       </div>
 
-      <!-- 线束：选中类型后亮出该类型绑定的编码原则（2026-11-28 用户反馈：弹窗里看不到编码原则） -->
-      <div v-if="scope === 'HARNESS' && selectedTypeCode" style="margin: 0 0 8px 0">
+      <!-- 选中类型后亮出该类型绑定的编码原则（2026-11-28 用户反馈：弹窗里看不到编码原则） -->
+      <div v-if="selectedTypeCode" style="margin: 0 0 8px 0">
         <a-tag v-if="selectedRuleCode" color="purple">
           编码原则：{{ selectedRuleCode }}<template v-if="selectedRuleName"> · {{ selectedRuleName }}</template>
         </a-tag>
@@ -140,12 +164,23 @@ const props = defineProps({
 })
 const router = useRouter()
 
+/** 连接器 3 大类 → 12 型态（顺序即建料号时的候选顺序） */
+const CONNECTOR_GROUPS = [
+  { key: 'finished', label: '成品', codes: ['CONN_W', 'CONN_Y', 'CONN_T'] },
+  { key: 'semi', label: '半成品', codes: ['CONN_B', 'CONN_P', 'CONN_S', 'CONN_K', 'CONN_M', 'CONN_C', 'CONN_N'] },
+  { key: 'accessory', label: '配件', codes: ['CONN_D', 'CONN_U'] },
+]
+const CONNECTOR_TYPE_CODES = CONNECTOR_GROUPS.flatMap(g => g.codes)
+
 const HARNESS_TYPE_CODES = [
   'HARNESS_PRODUCT', 'HARNESS_SEMI', 'WIRE', 'TERMINAL_PURCH', 'HOUSING_PURCH',
   'HEADER_PURCH', 'CONNECTOR_PURCH', 'SLEEVE', 'ELEC_COMPONENT', 'TOOLING', 'RESIN', 'AUX_MATERIAL',
 ]
 const TYPE_NAME_MAP = {
-  PART: '津达连接器',
+  PART: '连接器（历史）',
+  CONN_W: '针座', CONN_Y: '胶壳', CONN_T: '端子', CONN_B: '胶芯', CONN_P: '端子PIN',
+  CONN_S: '铁壳', CONN_K: '卡钩', CONN_M: '锁扣', CONN_C: '盖子', CONN_N: '嵌件',
+  CONN_D: '拉扣', CONN_U: '套子',
   HARNESS_PRODUCT: '线束成品',
   HARNESS_SEMI: '线束半成品',
   WIRE: '线材',
@@ -165,8 +200,8 @@ const typeName = (code) => TYPE_NAME_MAP[code] || code || '-'
 const isConnector = computed(() => props.scope === 'CONNECTOR')
 const scopeTitle = computed(() => (isConnector.value ? '连接器' : '线束'))
 const createLabel = computed(() => (isConnector.value ? '新建连接器料号' : '新建线束料号'))
-/** 清单查询的类型集合：连接器=PART；线束=12 软类型 */
-const listTypeCodes = computed(() => (isConnector.value ? ['PART'] : HARNESS_TYPE_CODES))
+/** 清单查询的类型集合：连接器=历史 PART + 12 个型态类型；线束=12 软类型 */
+const listTypeCodes = computed(() => (isConnector.value ? ['PART', ...CONNECTOR_TYPE_CODES] : HARNESS_TYPE_CODES))
 
 // ==================== 清单 ====================
 const rows = ref([])
@@ -217,8 +252,10 @@ async function loadTypes() {
     const children = partNode?.children || []
     typeTreePartChildren.value = children
     if (isConnector.value) {
-      // 连接器固定 PART 类型
-      selectedTypeOid.value = partNode?.oid || ''
+      // 连接器：12 个型态类型（挂 PART 下）
+      typeOptions.value = children
+        .filter(c => CONNECTOR_TYPE_CODES.includes(c.code))
+        .map(c => ({ label: c.name || c.code, value: c.code, oid: c.oid }))
     } else {
       typeOptions.value = children
         .filter(c => HARNESS_TYPE_CODES.includes(c.code))
@@ -271,6 +308,23 @@ function filterTypeOption(input, option) {
 
 // ==================== 新建 ====================
 const createVisible = ref(false)
+// 连接器：先选大类，再选型态
+const selectedCategory = ref('finished')
+const categoryOptions = CONNECTOR_GROUPS.map(g => ({ label: g.label, value: g.key }))
+const connectorTypeOptions = computed(() => {
+  const g = CONNECTOR_GROUPS.find(x => x.key === selectedCategory.value)
+  const codes = g ? g.codes : []
+  return typeOptions.value.filter(o => codes.includes(o.value))
+})
+
+function onCategoryChange() {
+  selectedTypeCode.value = ''
+  selectedTypeOid.value = ''
+  selectedClsOid.value = ''
+  selectedRuleCode.value = ''
+  selectedRuleName.value = ''
+  form.value = { ...form.value, typeDefinitionCode: '' }
+}
 const saving = ref(false)
 const selectedTypeCode = ref('')
 const selectedTypeOid = ref('')
@@ -290,8 +344,11 @@ function openCreate() {
   selectedRuleCode.value = ''
   selectedRuleName.value = ''
   if (isConnector.value) {
-    selectedTypeCode.value = 'PART'
-    selectedClsOid.value = connectorClsOid.value
+    // 连接器：大类默认成品，型态留空等选；类型树没到就兜底重拉
+    selectedCategory.value = 'finished'
+    selectedTypeCode.value = ''
+    selectedTypeOid.value = ''
+    ensureTypes()
   } else {
     selectedTypeCode.value = ''
     selectedTypeOid.value = ''
