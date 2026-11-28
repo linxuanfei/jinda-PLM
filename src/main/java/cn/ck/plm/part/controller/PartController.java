@@ -151,7 +151,8 @@ public class PartController {
             }
             return ApiResponse.ok(copy);
         } catch (IllegalArgumentException e) {
-            return ApiResponse.fail(404, e.getMessage());
+            // 源件不存在已在进入服务前显式 404；服务层抛出的都是业务校验（如料号已存在）→ 400
+            return ApiResponse.fail(400, e.getMessage());
         } catch (Exception e) {
             return ApiResponse.fail(500, "另存为失败: " + e.getMessage());
         }
