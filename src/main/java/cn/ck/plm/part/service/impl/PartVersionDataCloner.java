@@ -123,10 +123,14 @@ public class PartVersionDataCloner {
     /**
      * 清掉某个版本上的版本级关联数据（撤销检出时用）。
      *
-     * <p>关联文档与工程数据关联两张表<b>没有外键</b>指向零件迭代，删除迭代不会级联，
-     * 不清就会留下指向已不存在版本的孤儿行。BOM 行由调用方按老路径清理（它有外键级联）。
+     * <p>关联文档、工程数据关联、分类 IBA 三张表<b>都没有外键</b>指向零件迭代，
+     * 删除迭代不会级联，不清就会留下指向已不存在版本的孤儿行。BOM 行由调用方按老路径清理
+     * （它有外键级联）。
+     *
+     * @param iterationOid 被删的迭代 oid
+     * @param clsOid       部件的分类 oid（分类 IBA 按「实体+分类」存；空则跳过）
      */
-    public void deleteVersionLinks(String iterationOid) {
+    public void deleteVersionLinks(String iterationOid, String clsOid) {
         if (iterationOid == null || iterationOid.isBlank()) {
             return;
         }
@@ -147,6 +151,10 @@ public class PartVersionDataCloner {
             for (EngDocPartLink link : engLinks) {
                 engDocPartLinkMapper.deleteByOid(link.getOid());
             }
+        }
+        // 分类 IBA（2026-11-28 实测漏清）：检出时被克隆到新迭代，撤销时若不清就成孤儿
+        if (clsOid != null && !clsOid.isBlank()) {
+            clsIbaDataService.deleteByEntity(iterationOid, clsOid);
         }
         log.info("清理版本级关联数据: iteration={}, 关联文档={}, 工程数据关联={}",
                 iterationOid, describes == null ? 0 : describes.size(), engLinks == null ? 0 : engLinks.size());
@@ -299,6 +307,11 @@ public class PartVersionDataCloner {
                     break;
                 }
                 memberNewLinkOid.put(m.getOid(), newLinkOid);
+            }
+            if (list.isEmpty()) {
+                // 0 成员组是脏数据：复制出去只会多一份空组，顺手跳过并留日志
+                log.warn("复制成组替代: 组 {} 没有任何成员，跳过复制", group.getOid());
+                continue;
             }
             if (!complete) {
                 log.warn("复制成组替代: 组 {} 有原料侧行未随版本复制，整组跳过", group.getOid());

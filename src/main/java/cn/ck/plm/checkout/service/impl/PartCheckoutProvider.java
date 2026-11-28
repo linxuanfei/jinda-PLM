@@ -177,7 +177,7 @@ public class PartCheckoutProvider implements CheckoutProvider {
         // 1. 清除检出后版本的下挂 BOM 行（撤销检出后，检出后版本的修改作废）
         int deletedLinks = bomLinksMapper.deleteByParentIterationOid(checkedOutIter.getOid());
         // 1b. 关联文档 / 工程数据关联没有外键指向迭代，删迭代前必须先清，否则留孤儿行
-        versionDataCloner.deleteVersionLinks(checkedOutIter.getOid());
+        versionDataCloner.deleteVersionLinks(checkedOutIter.getOid(), part.getClsOid());
 
         // 2. 删除检出时创建的新版本
         iterationMapper.deleteByOid(checkedOutIter.getOid());
