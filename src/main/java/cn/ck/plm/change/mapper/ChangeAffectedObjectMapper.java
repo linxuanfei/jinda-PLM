@@ -56,6 +56,9 @@ public interface ChangeAffectedObjectMapper {
     /** 还没归入任何变更任务的受影响对象数（task_oid 为空）——派发前校验用 */
     int countUnassigned(String noticeOid);
 
+    /** 解除某变更任务名下的全部对象归属（删除任务时调用，防止悬挂引用） */
+    int clearTaskRef(String taskOid);
+
     /** 该主对象当前被哪条未完成的变更占用（locked = TRUE），无则 null */
     ChangeAffectedObject selectActiveLock(String entityType, String entityOid);
 

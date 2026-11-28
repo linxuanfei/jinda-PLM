@@ -165,9 +165,16 @@ public interface PostgreSqlChangeAffectedObjectMapper extends ChangeAffectedObje
     int countByNotice(@Param("noticeOid") String noticeOid);
 
     @Override
-    @Select("SELECT COUNT(*) FROM ck_change_affected_object "
-            + "WHERE notice_oid = #{noticeOid} AND (task_oid IS NULL OR task_oid = '')")
+    @Select("SELECT COUNT(*) FROM ck_change_affected_object a "
+            + "WHERE a.notice_oid = #{noticeOid} "
+            + "AND (a.task_oid IS NULL OR a.task_oid = '' "
+            + "OR NOT EXISTS (SELECT 1 FROM ck_change_task t WHERE t.oid = a.task_oid))")
     int countUnassigned(@Param("noticeOid") String noticeOid);
+
+    @Override
+    @Update("UPDATE ck_change_affected_object SET task_oid = NULL, updated_at = CURRENT_TIMESTAMP "
+            + "WHERE task_oid = #{taskOid}")
+    int clearTaskRef(@Param("taskOid") String taskOid);
 
     @Override
     @Select("SELECT " + SELECT_COLUMNS + " FROM ck_change_affected_object a " + RESULT_JOIN

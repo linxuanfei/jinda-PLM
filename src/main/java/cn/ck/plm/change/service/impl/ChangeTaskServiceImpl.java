@@ -634,6 +634,10 @@ public class ChangeTaskServiceImpl implements ChangeTaskService {
             throw new IllegalStateException(
                     "该任务的变更流程已启动，不能删除；如需终止请先在「流程监控」里处理该流程实例");
         }
+        // 2026-11-28（ee07bab 回归补刀）：删除前先解除受影响对象的归属 ——
+        // 否则对象挂着指向已删任务的 task_oid，countUnassigned 判「已归入」放行，
+        // 到执行节点 require(taskOid) 才报「变更任务不存在」，炸点后移。
+        affectedMapper.clearTaskRef(oid);
         activityMapper.deleteByOwner("TASK", oid);
         return mapper.deleteByOid(oid) > 0;
     }
