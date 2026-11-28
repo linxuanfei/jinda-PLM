@@ -232,6 +232,16 @@ public interface ProcessService {
      */
     Map<String, String> instanceIdsByBusinessKey(Collection<String> businessKeys);
 
+    /**
+     * 按 businessKey 批量取<b>在跑</b>流程实例 id（只查运行时，不含历史）。
+     *
+     * <p>与 {@link #instanceIdsByBusinessKey}（查历史表、覆盖已结束实例）刻意分开：
+     * 守卫与「范围锁」判定要的是"流程现在还在不在跑"——实例已终止/已结束时锁必须解，
+     * 用户才能按提示「先终止该任务流程」后真的改派成功；而「结果实体回写」等场景
+     * 要的是历史事实，继续用 {@link #instanceIdsByBusinessKey}。
+     */
+    Map<String, String> runningInstanceIdsByBusinessKey(Collection<String> businessKeys);
+
     /** 单个实例是否还在跑（{@link #runningInstanceIds} 的便捷版） */
     default boolean isInstanceRunning(String instanceId) {
         return instanceId != null

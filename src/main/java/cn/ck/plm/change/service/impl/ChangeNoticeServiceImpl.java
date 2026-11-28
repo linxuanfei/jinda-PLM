@@ -913,20 +913,25 @@ public class ChangeNoticeServiceImpl implements ChangeNoticeService {
         return plan.size();
     }
 
-    /** 该变更任务是否已拉起子流程实例（businessKey = 任务 oid）；空 oid 视为没启动 */
+    /**
+     * 该变更任务是否<b>有在跑</b>的子流程实例（businessKey = 任务 oid）；空 oid 视为没启动。
+     *
+     * <p>只查运行时（2026-11-28 演练发现）：终止/已结束的实例不锁 ——
+     * 否则「请先终止该任务流程」后历史行仍在、锁永不解，提示承诺的恢复路径是死路。
+     */
     private boolean hasTaskProcess(String taskOid) {
         return !isBlank(taskOid)
-                && !processService.instanceIdsByBusinessKey(List.of(taskOid)).isEmpty();
+                && !processService.runningInstanceIdsByBusinessKey(List.of(taskOid)).isEmpty();
     }
 
     /**
-     * 该任务的对象范围是否已锁定 —— "已进入流程"即锁定。
+     * 该任务的对象范围是否已锁定 —— "流程正在跑"即锁定。
      *
-     * <p>判据两条：拉起了子流程实例（办理人的待办范围在派发那一刻就定了），
+     * <p>判据两条：拉起了<b>在跑</b>的子流程实例（办理人的待办范围在派发那一刻就定了），
      * 或状态已过 {@code OPEN}（{@code IN_WORK} 起 = 人已经在改）。
      *
-     * <p>唯独 <b>OPEN 且没有实例</b>不锁：那是通告批准后补录的事项，还没派给任何人，
-     * 此时不让挂对象，这条事项就永远没有执行范围。
+     * <p>唯独 <b>OPEN 且没有在跑实例</b>不锁：那是通告批准后补录的事项，还没派给任何人，
+     * 或子流程已终止（按提示终止后即可改派重发）；此时不让挂对象，这条事项就永远没有执行范围。
      */
     private boolean isTaskScopeLocked(String taskOid) {
         if (isBlank(taskOid)) return false;

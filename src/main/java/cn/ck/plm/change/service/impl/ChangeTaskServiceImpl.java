@@ -647,25 +647,28 @@ public class ChangeTaskServiceImpl implements ChangeTaskService {
     }
 
     /**
-     * 该任务是否已经拉起子流程实例（businessKey = 任务 oid）。
+     * 该任务是否有<b>在跑</b>的子流程实例（businessKey = 任务 oid）。
      *
-     * <p>有实例 = 这条任务的执行由流程驱动：删不得（流程还在跑 / 已有执行痕迹），
-     * 也不能手工「开始处理」（状态该由流程里的办理推进）。
+     * <p>守卫口径（2026-11-28 演练发现）：只查运行时。有在跑实例 = 这条任务的执行由
+     * 流程驱动：删不得、也不能手工「开始处理」（状态该由流程里的办理推进）。
+     * 已终止/已结束的实例不拦 —— 否则「先终止该任务流程」之后锁永不解；
+     * 终止后任务回到可调整状态，重新派发会拉起新实例。
      */
     private boolean hasProcessInstance(String taskOid) {
-        return !processService.instanceIdsByBusinessKey(List.of(taskOid)).isEmpty();
+        return !processService.runningInstanceIdsByBusinessKey(List.of(taskOid)).isEmpty();
     }
 
     /**
-     * 批量回填每条任务对应的子流程实例（businessKey = 任务 oid）。
+     * 批量回填每条任务对应的<b>在跑</b>子流程实例（businessKey = 任务 oid）。
      *
-     * <p>一次查询，别在任务列表里逐行打引擎。
+     * <p>与范围锁判据（在跑实例）同口径：角标显示"有流程在跑"，锁判定才不会各说各话。
+     * 一次查询，别在任务列表里逐行打引擎。
      */
     private void markTaskProcesses(List<ChangeTask> tasks) {
         if (tasks == null || tasks.isEmpty()) {
             return;
         }
-        Map<String, String> byBusinessKey = processService.instanceIdsByBusinessKey(
+        Map<String, String> byBusinessKey = processService.runningInstanceIdsByBusinessKey(
                 tasks.stream().map(ChangeTask::getOid).toList());
         for (ChangeTask task : tasks) {
             task.setProcessInstanceId(byBusinessKey.get(task.getOid()));

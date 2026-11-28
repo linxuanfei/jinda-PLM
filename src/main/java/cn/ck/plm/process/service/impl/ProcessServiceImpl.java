@@ -2371,6 +2371,34 @@ public class ProcessServiceImpl implements ProcessService {
     }
 
     @Override
+    public Map<String, String> runningInstanceIdsByBusinessKey(Collection<String> businessKeys) {
+        if (businessKeys == null || businessKeys.isEmpty()) {
+            return Map.of();
+        }
+        List<String> keys = businessKeys.stream()
+                .filter(key -> key != null && !key.isBlank())
+                .distinct()
+                .toList();
+        if (keys.isEmpty()) {
+            return Map.of();
+        }
+        // 只查运行时（2026-11-28 演练发现）：守卫与范围锁的判据是「流程现在还在不在跑」，
+        // 终止/已结束的实例不算 —— 否则「请先终止该任务流程」后历史行仍在、锁永不解，
+        // 提示与机制自相矛盾。历史口径（含已结束）保留在 instanceIdsByBusinessKey。
+        Map<String, String> result = new LinkedHashMap<>();
+        for (String key : keys) {
+            List<ProcessInstance> running = runtimeService.createProcessInstanceQuery()
+                    .processInstanceBusinessKey(key)
+                    .orderByStartTime().desc()
+                    .listPage(0, 1);
+            if (!running.isEmpty()) {
+                result.put(key, running.get(0).getId());
+            }
+        }
+        return result;
+    }
+
+    @Override
     public Map<String, String> instanceIdsByBusinessKey(Collection<String> businessKeys) {
         if (businessKeys == null || businessKeys.isEmpty()) {
             return Map.of();
