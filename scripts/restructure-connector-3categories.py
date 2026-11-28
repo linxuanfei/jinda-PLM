@@ -7,7 +7,8 @@
 津达产品
 ├── 连接器
 │   ├── 成品
-│   │   ├── 针座（W） / 胶壳（Y） / 端子（T）
+│   │   ├── 针座（W）┬ DIP 插件 / SMD 贴片
+│   │   │            └ 胶壳（Y） / 端子（T）
 │   ├── 半成品
 │   │   ├── 胶芯（B） / 端子PIN（P） / 铁壳（S） / 卡钩（K） / 锁扣（M） / 盖子（C） / 嵌件（N）
 │   ├── 配件
@@ -49,6 +50,9 @@ CATEGORIES = {
         ("jinda-conn-sleeve", "套子"),
     ]),
 }
+
+# 针座下的两种形态（2026-11-28 用户要求）：DIP 插件 / SMD 贴片
+WAFER_SHAPES = [("jinda-conn-wafer-dip", "DIP 插件"), ("jinda-conn-wafer-smd", "SMD 贴片")]
 
 # 料号第④码 → 型态节点
 TYPE_NODE = {
@@ -148,6 +152,12 @@ def main():
             created += 1
         print(f"  {cat_name}: {len(leaves)} 个型态节点")
 
+    # 1.1) 针座下的 DIP/SMD 两种形态
+    wafer_oid = tree_index()["jinda-conn-wafer"]["oid"]
+    for ident, nm in WAFER_SHAPES:
+        ensure_child(wafer_oid, ident, nm)
+        print(f"  针座 → {nm}")
+
     # 2) 载带（材料）归位到原材料
     if material_oid and "jinda-zaidai" in tree_index():
         z = tree_index()["jinda-zaidai"]
@@ -197,6 +207,8 @@ def main():
         for leaf_ident, leaf_name in leaves:
             name_map[leaf_ident] = leaf_name
     name_map["jinda-material"] = "原材料"
+    for ident, nm in WAFER_SHAPES:
+        name_map[ident] = nm
     name_map["jinda-zaidai"] = "载带"
 
     s, b = api("GET", "/classifications/tree")
