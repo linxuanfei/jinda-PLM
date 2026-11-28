@@ -3253,6 +3253,33 @@ export function deleteChangeNotice(oid) {
   return request.delete(`/plm/change-notices/${oid}`)
 }
 
+// ==================== PCN（产品变更通知）====================
+
+/** PCN 列表 { keyword } */
+export function listPcns(params = {}) {
+  return request.get('/plm/pcns', { params })
+}
+
+/** PCN 详情 → { pcn, items } */
+export function getPcn(oid) {
+  return request.get(`/plm/pcns/${oid}`)
+}
+
+/** 按 ECN 查已发布 PCN（未发布 data=null）→ { pcn, items } */
+export function getPcnByNotice(noticeOid) {
+  return request.get(`/plm/pcns/by-notice/${noticeOid}`)
+}
+
+/** 从 ECN 发布 PCN { effectiveDate, summary } */
+export function publishPcn(noticeOid, data) {
+  return request.post(`/plm/change-notices/${noticeOid}/pcn`, data)
+}
+
+/** 删除（运维/测试清理） */
+export function deletePcn(oid) {
+  return request.delete(`/plm/pcns/${oid}`)
+}
+
 /**
  * 按 oid 反查变更单据（请求 / 通告 / 任务）→ { kind, oid, code, name, status }。
  *

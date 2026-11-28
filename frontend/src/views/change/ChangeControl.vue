@@ -62,6 +62,10 @@
           @changed="loadStats('task')"
         />
       </a-tab-pane>
+      <a-tab-pane key="pcn" tab="PCN">
+        <!-- PCN：ECN 审批通过后发布的产品变更通知（销售查看/导出入口） -->
+        <PcnPanel v-if="loaded.pcn" />
+      </a-tab-pane>
     </a-tabs>
 
     <a-modal
@@ -149,6 +153,7 @@ import { SettingOutlined } from '@ant-design/icons-vue'
 import ChangeRequestPanel from './ChangeRequestPanel.vue'
 import ChangeNoticePanel from './ChangeNoticePanel.vue'
 import ChangeTaskPanel from './ChangeTaskPanel.vue'
+import PcnPanel from './PcnPanel.vue'
 import {
   getChangeConfig,
   getChangeNoticeStats,
@@ -217,13 +222,15 @@ const configVersion = ref(0)
 const loaded = reactive({
   request: initialTab === 'request',
   notice: initialTab === 'notice',
-  task: initialTab === 'task'
+  task: initialTab === 'task',
+  pcn: initialTab === 'pcn'
 })
 
 watch(activeKey, (key) => {
   if (key === 'request') loaded.request = true
   if (key === 'notice') loaded.notice = true
   if (key === 'task') loaded.task = true
+  if (key === 'pcn') loaded.pcn = true
 })
 
 /**

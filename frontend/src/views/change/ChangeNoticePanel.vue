@@ -457,6 +457,17 @@
             </a-tooltip>
           </a-space>
 
+          <!-- PCN：审批通过后出现「发布」入口；已发布则显示编号并直达 PCN 页签 -->
+          <a-space v-if="canPublishPcn() || drawer.pcn" class="chg-drawer-actions">
+            <template v-if="drawer.pcn">
+              <a-tag color="green">已发布 {{ drawer.pcn.code }}</a-tag>
+              <a-button size="small" @click="goPcnTab">查看 PCN</a-button>
+            </template>
+            <a-button v-else type="primary" ghost size="small" @click="openPcnPublish">
+              <SendOutlined /> 发布 PCN
+            </a-button>
+          </a-space>
+
           <!-- 受影响对象：详情页只读。
                对象清单与"对象归哪张事项"都由流程决定（新建/编辑时的更改事项、审批通过后的
                「变更任务确认与派发」办理页），详情页改动不同步流程变量 changeTaskList ——
@@ -646,6 +657,41 @@
         </a-form-item>
       </a-form>
     </a-modal>
+
+    <!-- 发布 PCN -->
+    <a-modal
+      v-model:open="pcnPublish.visible"
+      title="发布 PCN（产品变更通知）"
+      width="520px"
+      centered
+      ok-text="发布"
+      cancel-text="取消"
+      :confirm-loading="pcnPublish.submitting"
+      @ok="confirmPcnPublish"
+    >
+      <a-form layout="vertical">
+        <a-form-item label="来源通告">
+          <span class="chg-pcn-ecn">{{ drawer.notice?.code }} · {{ drawer.notice?.name }}</span>
+        </a-form-item>
+        <a-form-item label="切换时间（客户侧生效日期）" required>
+          <a-date-picker
+            v-model:value="pcnPublish.effectiveDate"
+            value-format="YYYY-MM-DD"
+            style="width: 100%"
+            placeholder="选择变更生效日期"
+          />
+        </a-form-item>
+        <a-form-item label="变更摘要">
+          <a-textarea
+            v-model:value="pcnPublish.summary"
+            :rows="4"
+            :maxlength="4000"
+            placeholder="默认取通告的变更原因与执行方案，可改写为对客户的措辞"
+          />
+        </a-form-item>
+        <div class="chg-hint">发布后生成 PCN 单（含受影响料号新旧对照快照），销售可在「变更控制 → PCN」页签查看导出。</div>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
@@ -653,7 +699,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { PlusOutlined } from '@ant-design/icons-vue'
+import { PlusOutlined, SendOutlined } from '@ant-design/icons-vue'
 import DataTable from '@/components/DataTable.vue'
 import DynamicForm from '@/components/DynamicForm.vue'
 import { ChangeAffectedObjectSelect } from '@/components/change/changeFieldWidgets'
@@ -672,10 +718,12 @@ import {
   getChangeConfig,
   getChangeNotice,
   getChangeRequest,
+  getPcnByNotice,
   getProcessTemplateVersion,
   listChangeNotices,
   listProcessTemplates,
   listRelatedChangeObjects,
+  publishPcn,
   setChangeNoticeStatus,
   transitionChangeNotice,
   transitionChangeTask,
@@ -930,7 +978,9 @@ const drawer = reactive({
   activities: [],
   issues: [],
   /** 补充材料的元信息（单据上只存 attachmentOid） */
-  attachment: null
+  attachment: null,
+  /** 已发布的 PCN（未发布为 null）；发布按钮据此切换显示 */
+  pcn: null
 })
 
 /**
@@ -1717,6 +1767,9 @@ async function openDetail(record) {
       drawer.activities = res.data.activities || []
       // 从 ECR 转来的通告会在这里看到被带过来的那几条（已关闭的在服务端就过滤掉了）
       drawer.issues = res.data.issues || []
+      // 已发布的 PCN：决定「发布 PCN」按钮显示为可发布还是已发布
+      const pcnRes = await getPcnByNotice(record.oid).catch(() => null)
+      drawer.pcn = pcnRes?.code === 200 && pcnRes.data ? pcnRes.data.pcn : null
       // 补充材料：按 attachmentOid 回查文件名；查不到就当没传
       drawer.attachment = null
       if (drawer.notice.attachmentOid) {
@@ -1731,6 +1784,54 @@ async function openDetail(record) {
   } finally {
     drawer.loading = false
   }
+}
+
+/** PCN 发布（ECN 审批通过后）：门控在服务端兜底，前端按状态显示按钮 */
+const pcnPublish = reactive({ visible: false, submitting: false, effectiveDate: null, summary: '' })
+
+function canPublishPcn() {
+  const s = drawer.notice?.status
+  return s === 'APPROVED' || s === 'IN_WORK' || s === 'COMPLETED'
+}
+
+function openPcnPublish() {
+  const n = drawer.notice || {}
+  const parts = []
+  if (n.reason) parts.push('变更原因：' + n.reason)
+  if (n.proposal) parts.push('执行方案：' + n.proposal)
+  pcnPublish.summary = parts.join('；')
+  pcnPublish.effectiveDate = null
+  pcnPublish.visible = true
+}
+
+async function confirmPcnPublish() {
+  if (!pcnPublish.effectiveDate) {
+    message.warning('请选择切换时间（生效日期）')
+    return
+  }
+  pcnPublish.submitting = true
+  try {
+    const res = await publishPcn(drawer.notice.oid, {
+      effectiveDate: pcnPublish.effectiveDate,
+      summary: pcnPublish.summary || undefined
+    })
+    if (res?.code === 200) {
+      drawer.pcn = res.data?.pcn || null
+      message.success('PCN 已发布：' + (drawer.pcn?.code || ''))
+      pcnPublish.visible = false
+      emit('changed')
+    } else {
+      message.error(res?.message || '发布失败')
+    }
+  } catch {
+    message.error('发布失败')
+  } finally {
+    pcnPublish.submitting = false
+  }
+}
+
+function goPcnTab() {
+  router.replace({ query: { ...route.query, tab: 'pcn' } })
 }
 
 function openStatusForm(record) {
@@ -2055,6 +2156,7 @@ defineExpose({ reload })
 .chg-task-select :deep(.ant-select-arrow) { opacity: 1 !important; }
 .chg-task-select :deep(.ant-select-clear) { display: none !important; }
 .chg-hint { color: #8c8c8c; font-size: 12px; margin-top: 6px; line-height: 1.6; }
+.chg-pcn-ecn { font-weight: 600; color: #262626; }
 /* 只读原因：浅黄底，别让它看起来像又一条普通提示 */
 .chg-locked-hint { margin: 4px 0 10px; padding: 6px 10px; background: #fffbe6; border: 1px solid #ffe58f; border-radius: 4px; color: #ad6800; }
 .chg-collect-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -2px 0 8px; font-size: 12px; }

@@ -3776,3 +3776,32 @@ CREATE TABLE IF NOT EXISTS ck_drawing_forge_config (
     updater                   VARCHAR(64),
     updated_at                TIMESTAMP
 );
+
+-- ============================================================================
+-- PCN（产品变更通知，2026-11-28）
+--   · ECN 审批通过后发布；一张 ECN 最多一份 PCN（uk_change_pcn_notice）
+--   · items_json 是发布时对受影响对象（料号/旧版本/修订后版本）的冻结快照 ——
+--     PCN 是发给客户的对外事实，之后 ECN 对象再变也不回写
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS ck_change_pcn (
+    oid            CHAR(36)      PRIMARY KEY,
+    code           VARCHAR(50)   NOT NULL,            -- PCN-202611-001（按月流水）
+    name           VARCHAR(300)  NOT NULL,            -- 标题（继承 ECN）
+    summary        VARCHAR(4000),                     -- 变更摘要（默认取 ECN 原因+方案）
+    notice_oid     CHAR(36)      NOT NULL,            -- 来源 ECN
+    request_oid    CHAR(36),                          -- 来源 ECR（追溯）
+    product_name   VARCHAR(300),
+    change_type    VARCHAR(20),
+    effective_date DATE,                              -- 切换时间（客户侧生效日期）
+    items_json     TEXT,                              -- 新旧对照快照 [{code,name,baseVersion,resultVersion,note}]
+    status         VARCHAR(20)   NOT NULL DEFAULT 'PUBLISHED',
+    published_at   TIMESTAMP,
+    published_by   VARCHAR(100),
+    tenant_oid     CHAR(36),
+    creator        VARCHAR(100),
+    created_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updater        VARCHAR(100),
+    updated_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_change_pcn_notice ON ck_change_pcn (notice_oid);
+CREATE INDEX IF NOT EXISTS idx_change_pcn_tenant ON ck_change_pcn (tenant_oid, created_at DESC);
