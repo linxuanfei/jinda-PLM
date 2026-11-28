@@ -117,10 +117,16 @@ def main():
 
     rows = psql(f"select oid, number, name, coalesce(cls_oid,''), coalesce(container_type,'') "
                 f"from ck_part where type_definition_code='PART' and tenant_oid='{TENANT}';")
+    # 容器锚点判据（2026-11-28 复盘）：编号=所属容器 code 的才叫锚点，不能只凭
+    # container_type 一刀切 —— 真正挂在产品线下、但编号是 B05/历史号的普通零件
+    # 也在产品线下，它们该照常参与迁移。容器码从库内动态取，新环境重放也安全。
+    line_codes = {x.strip() for x in psql(
+        f"select code from ck_product_line where tenant_oid='{TENANT}';") if x.strip()}
+    anchor_codes = line_codes | CONTAINER_ANCHORS
     plan = {"typed": {}, "material": [], "delete": [], "harness": None, "keep": []}
     for line in rows:
         oid, num, name, cls, container_type = line.split("|")
-        if container_type:
+        if container_type and num in anchor_codes:
             # 容器锚点件（ContainerPartProvisioner 自动生成）：永不删除、不改类型
             plan["keep"].append(num)
             continue
