@@ -79,8 +79,9 @@ public class SysAdminInitializer implements CommandLineRunner {
                 sysadmin.setDisplayName("平台管理员");
                 sysadmin.setTenantOid(TenantContext.PLATFORM_TENANT_OID);
                 userService.update(sysadmin);
-                userService.resetPassword(sysadmin.getOid(), SYSADMIN_PASSWORD);
-                log.info("  sysadmin 密码已重置为: sysadmin");
+                // 2026-11-28 外网开放前：不再每次启动把 sysadmin 口令重置回默认值 ——
+                // 管理员改过的强口令会被启动打回 "sysadmin"，等于默认口令永远存在。
+                // 默认口令只在首次创建账号时设置一次，之后以库里为准。
                 ensureRole(sysadmin, PLATFORM_ADMIN_ROLE_CODE);
             } else {
                 sysadmin = new User(SYSADMIN_USERNAME, "平台管理员");

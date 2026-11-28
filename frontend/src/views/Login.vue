@@ -37,7 +37,7 @@
     <!-- 主体双栏：登录表单 + PLM能力卡片 -->
     <div class="content-area">
       <!-- 登录卡片 -->
-      <div class="login-card" v-if="!isRegistering && !autoLoggingIn">
+      <div class="login-card">
         <div class="card-border-glow"></div>
         <h2 class="login-card-title">登录</h2>
 
@@ -60,6 +60,16 @@
             />
           </a-form-item>
 
+          <a-form-item name="password">
+            <a-input-password
+              v-model:value="formState.password"
+              size="large"
+              placeholder="请输入密码"
+              :prefix="h(LockOutlined)"
+              @keydown.enter="handleLogin"
+            />
+          </a-form-item>
+
           <a-form-item>
             <a-button
               type="primary"
@@ -71,124 +81,13 @@
               {{ loading ? '登录中...' : '登 录' }}
             </a-button>
           </a-form-item>
-          <p class="passwordless-hint">免密登录：输入用户名即可进入系统</p>
         </a-form>
-
-        <!-- 免注册入口：用内置演示账号（demo）直接进入，打开就能用，不用注册也不用审批 -->
-        <a-button
-          class="demo-enter-btn"
-          size="large"
-          block
-          :loading="demoLoading"
-          @click="handleDemoEnter"
-        >
-          {{ demoLoading ? '正在进入演示环境...' : '免注册进入 · 演示环境' }}
-        </a-button>
 
         <!--
           社区支持：企业侧登录被拦（未审核 / 已驳回 / 已暂停）时，这里直接承载原因，
           并把用户引向社区贡献者 —— toast 三秒就没了，用户来不及照着提示去联系人。
           平时也常驻，遇到审核或接入问题随时能找到人；二维码可点开看大图再扫。
         -->
-      </div>
-
-      <!-- 打开即自动进入系统（免注册、免密） -->
-      <div class="login-card auto-login-card" v-else-if="autoLoggingIn">
-        <div class="card-border-glow"></div>
-        <p class="auto-login-tip">正在进入系统...</p>
-      </div>
-
-      <!-- 注册卡片 -->
-      <div class="login-card register-card" v-else-if="isRegistering">
-        <div class="card-border-glow"></div>
-        <h2 class="login-card-title">注册租户</h2>
-        <p class="register-subtitle">注册即激活，免密登录</p>
-
-        <a-form
-          ref="registerFormRef"
-          :model="registerState"
-          :rules="registerRules"
-          layout="vertical"
-          @finish="handleRegister"
-          autocomplete="off"
-        >
-          <a-form-item name="tenantId">
-            <a-input
-              v-model:value="registerState.tenantId"
-              size="large"
-              placeholder="租户标识（如 ckai-tech.group）"
-              :prefix="h(UserOutlined)"
-              allow-clear
-            />
-          </a-form-item>
-
-          <a-form-item name="name">
-            <a-input
-              v-model:value="registerState.name"
-              size="large"
-              placeholder="公司/组织名称"
-              :prefix="h(UserOutlined)"
-              allow-clear
-            />
-          </a-form-item>
-
-          <a-row :gutter="12">
-            <a-col :span="12">
-              <a-form-item name="contactName">
-                <a-input
-                  v-model:value="registerState.contactName"
-                  size="large"
-                  placeholder="联系人"
-                  allow-clear
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item name="contactPhone">
-                <a-input
-                  v-model:value="registerState.contactPhone"
-                  size="large"
-                  placeholder="手机号 / 固话"
-                  allow-clear
-                />
-              </a-form-item>
-            </a-col>
-          </a-row>
-
-          <a-form-item name="contactEmail">
-            <a-input
-              v-model:value="registerState.contactEmail"
-              size="large"
-              placeholder="联系邮箱"
-              allow-clear
-            />
-          </a-form-item>
-
-          <a-form-item name="adminUsername">
-            <a-input
-              v-model:value="registerState.adminUsername"
-              size="large"
-              placeholder="管理员用户名（登录账号）"
-              allow-clear
-            />
-          </a-form-item>
-
-          <a-form-item>
-            <a-button
-              type="primary"
-              html-type="submit"
-              size="large"
-              :loading="registerLoading"
-              block
-            >
-              {{ registerLoading ? '注册中...' : '注 册' }}
-            </a-button>
-          </a-form-item>
-        </a-form>
-
-        <div class="register-toggle">
-          <a class="register-link" @click="isRegistering = false">← 返回登录</a>
-        </div>
       </div>
 
       <!--
@@ -244,14 +143,14 @@
 </template>
 
 <script setup>
-import { computed, h, onMounted, reactive, ref } from 'vue'
+import { computed, h, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  UserOutlined,
+  UserOutlined, LockOutlined,
   ApartmentOutlined, LayoutOutlined, AppstoreOutlined, GithubOutlined
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
-import { login, registerTenant } from '@/api'
+import { login } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { recordLogin } from '@/composables/useActivity'
 // 路由层缓存的「行业初始化状态」在登录成功时必须清掉（见该函数注释）——
@@ -291,7 +190,6 @@ const capabilities = [
 
 const formRef = ref()
 const loading = ref(false)
-const isRegistering = ref(false)
 
 /**
  * 企业侧原因导致的登录阻断 —— 未审核 / 已驳回 / 已暂停 / 已停用。
@@ -315,11 +213,13 @@ const tenantBlockTitle = computed(() => {
 })
 
 const formState = reactive({
-  username: ''
+  username: '',
+  password: ''
 })
 
 const rules = {
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }]
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
 const handleLogin = async () => {
@@ -329,8 +229,7 @@ const handleLogin = async () => {
   try {
     // 关掉拦截器的自动 toast：登录页要自己在卡片里留一条持久提示（尤其是企业未过审时），
     // 否则同一条错误会弹两遍，且 toast 消失后用户就看不到该联系谁了
-    // 免密模式：密码传空串，后端按"用户名即登录"处理
-    const res = await login(formState.username.trim(), '', { skipErrorToast: true })
+    const res = await login(formState.username.trim(), formState.password, { skipErrorToast: true })
     if (res.code === 200 && res.data) {
       userStore.setLogin(res.data)
       // 换身份进入系统：清掉路由层缓存的「行业初始化状态」—— 否则会拿上一个账号
@@ -349,117 +248,8 @@ const handleLogin = async () => {
   }
 }
 
-/** 演示账号：免注册直接进入（内置 demo 账号；不存在时自动注册一个演示租户） */
-const DEMO_USERNAME = 'demo'
-const demoLoading = ref(false)
-/** 打开即自动登录演示账号 —— 页面上不出现注册 / 审核流程 */
-const autoLoggingIn = ref(false)
 
-const handleDemoEnter = async (silent = false) => {
-  demoLoading.value = true
-  tenantBlockMessage.value = ''
-  try {
-    let res = await login(DEMO_USERNAME, '', { skipErrorToast: true })
-    // 演示账号不存在（例如清库后首次打开）：先自动建一个演示租户，再登录
-    if (res.code !== 200) {
-      try {
-        await registerTenant({
-          tenantId: 'demo',
-          name: '演示企业',
-          contactName: '演示用户',
-          contactEmail: 'demo@ck-plm.local',
-          adminUsername: DEMO_USERNAME,
-          adminDisplayName: '演示用户'
-        })
-      } catch (e) { /* 演示租户已存在或网络异常，继续尝试登录 */ }
-      res = await login(DEMO_USERNAME, '', { skipErrorToast: true })
-    }
-    if (res.code === 200 && res.data) {
-      userStore.setLogin(res.data)
-      resetOnboardingState()
-      if (!silent) message.success(`欢迎进入演示环境，${res.data.displayName || res.data.username}`)
-      recordLogin(res.data.username)
-      setTimeout(goAfterLogin, silent ? 100 : 300)
-    } else if (isTenantBlocked(res)) {
-      tenantBlockMessage.value = res.message || '演示环境暂时不可用'
-    } else if (!silent) {
-      message.error(res.message || '演示环境进入失败')
-    }
-  } finally {
-    demoLoading.value = false
-    autoLoggingIn.value = false
-  }
-}
 
-onMounted(() => {
-  // 打开即自动进入系统：演示账号免密登录，不需要注册、不用审批
-  autoLoggingIn.value = true
-  handleDemoEnter(true)
-})
-
-const registerFormRef = ref()
-const registerLoading = ref(false)
-const registerState = reactive({
-  tenantId: '', name: '', contactName: '', contactEmail: '', contactPhone: '',
-  adminUsername: ''
-})
-
-/**
- * 联系电话：11 位手机号 / 带区号的固话（可带分机）/ 400、800 热线。
- *
- * <p>与后端 {@code TenantServiceImpl#validateRequest} 保持同一条规则 —— 原来前后端都只校验
- * "只含数字和几个符号"，于是「1501259622」这样的 10 位号码也能提交。
- */
-const PHONE_PATTERN = /^(?:1[3-9]\d{9}|0\d{2,3}-?\d{7,8}(?:-\d{1,6})?|(?:400|800)-?\d{3}-?\d{4})$/
-
-const registerRules = {
-  tenantId: [
-    { required: true, message: '请输入租户标识', trigger: 'blur' },
-    { pattern: /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,48}$/, message: '2-49位，字母/数字/点/下划线/连字符', trigger: 'blur' }
-  ],
-  name: [{ required: true, message: '请输入公司/组织名称', trigger: 'blur' }],
-  contactEmail: [{ type: 'email', message: '请输入有效邮箱', trigger: 'blur' }],
-  // 联系电话选填；填了就要是合法号码（空格忽略，方便按 3-4-4 分组输入）
-  contactPhone: [{
-    validator: (_rule, value) => {
-      const phone = (value || '').replace(/\s/g, '')
-      if (!phone) return Promise.resolve()
-      return PHONE_PATTERN.test(phone)
-        ? Promise.resolve()
-        : Promise.reject('请输入有效联系电话（11 位手机号，或 0755-12345678 这样的固话）')
-    },
-    trigger: 'blur'
-  }],
-  adminUsername: [
-    { required: true, message: '请输入管理员用户名', trigger: 'blur' },
-    { pattern: /^[a-zA-Z0-9][a-zA-Z0-9._@-]{2,49}$/, message: '3-50位，字母或数字开头', trigger: 'blur' }
-  ]
-}
-
-const handleRegister = async () => {
-  try { await registerFormRef.value.validate() } catch { return }
-  registerLoading.value = true
-  try {
-    const res = await registerTenant({
-      tenantId: registerState.tenantId.trim(),
-      name: registerState.name.trim(),
-      contactName: registerState.contactName.trim(),
-      contactEmail: registerState.contactEmail.trim(),
-      // 提交前去掉分隔用的空格，存库统一成 11 位手机号或 0755-12345678 这种形态
-      contactPhone: (registerState.contactPhone || '').replace(/\s/g, ''),
-      adminUsername: registerState.adminUsername.trim(),
-      adminDisplayName: registerState.contactName?.trim() || registerState.adminUsername.trim()
-    })
-    if (res.code === 200) {
-      message.success('注册成功，租户已激活，返回登录页用用户名登录')
-      isRegistering.value = false
-      // 顺手把用户名带回登录表单，注册完直接点登录
-      formState.username = registerState.adminUsername.trim()
-    }
-  } finally {
-    registerLoading.value = false
-  }
-}
 </script>
 
 <style scoped>

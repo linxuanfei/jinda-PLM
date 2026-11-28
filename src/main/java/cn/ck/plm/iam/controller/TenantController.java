@@ -111,23 +111,15 @@ public class TenantController {
     }
 
     /**
-     * 提交租户注册申请 —— 公开接口。
+     * 提交租户注册申请 —— 2026-11-28 外网开放前关闭开放注册：
+     * 直接返回 403，租户开通改由平台管理员在后台手工创建。
+     * （原实现：公开接口 + 注册即激活，谁拿到地址都能开租户。）
      */
     @PostMapping("/register")
     public ApiResponse<Void> register(@RequestBody TenantRegistrationRequest request) {
-        if (request == null) {
-            return ApiResponse.fail(400, "注册信息不能为空");
-        }
-        try {
-            tenantService.register(request);
-            log.info("租户注册申请已提交: tenantId={}", request.getTenantId());
-            return ApiResponse.ok();
-        } catch (IllegalArgumentException e) {
-            return ApiResponse.fail(400, e.getMessage());
-        } catch (Exception e) {
-            log.error("租户注册异常", e);
-            return ApiResponse.fail(500, "注册失败，请稍后重试");
-        }
+        log.warn("开放注册已关闭，收到注册请求被拒: tenantId={}",
+                request != null ? request.getTenantId() : null);
+        return ApiResponse.fail(403, "开放注册已关闭，请联系管理员开通租户");
     }
 
     /**

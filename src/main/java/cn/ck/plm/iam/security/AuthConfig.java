@@ -52,7 +52,8 @@ public class AuthConfig implements WebMvcConfigurer {
                         "/api/auth/login",
                         "/api/auth/logout",
                         "/api/auth/verify",
-                        "/api/tenants/register",
+                        // 2026-11-28 外网开放前关闭开放注册：/api/tenants/register 移出白名单，
+                        // 匿名请求被拦截器拦下（401），不再「注册即激活」。
                         "/api/notifications/**",
                         // ckfiles / attachments 不再整段放行：只有 GET/HEAD（预览、下载、GLB 流）匿名可读，
                         // 由 AuthInterceptor 按请求方法判断。上传若匿名，CKFile 会落到默认租户，

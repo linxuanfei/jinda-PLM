@@ -50,10 +50,9 @@ public class AuthController {
     }
 
     /**
-     * 登录：验证用户名（免密模式下密码可留空），返回 token 及用户信息。
+     * 登录：验证用户名 + 密码（2026-11-28 外网开放前关闭免密通道），返回 token 及用户信息。
      *
-     * <p>免密模式：password 为 null 或空串时跳过密码校验（注册页不再要求设置密码）；
-     * 传了密码的请求仍走密码校验，兼容存量账号与 sysadmin 等平台账号。
+     * <p>免密通道已关：password 为 null 或空串一律 401，不再按「用户名即登录」处理。
      */
     @PostMapping("/login")
     public ApiResponse<LoginResponse> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
@@ -80,10 +79,11 @@ public class AuthController {
             return ApiResponse.fail(403, user.isEnabled() ? "用户已被锁定" : "用户已被禁用");
         }
 
-        // 免密通道：密码留空即免密登录；带密码仍校验（本地免密模式下注册的用户落默认密码）
+        // 密码必填且必须校验通过（免密通道已关：空密码一律 401）
         String password = request.getPassword();
-        if (password != null && !password.isEmpty()
-                && !PasswordEncoder.matches(password, user.getPassword())) {
+        if (password == null || password.isEmpty()
+                || user.getPassword() == null
+                || !PasswordEncoder.matches(password, user.getPassword())) {
             return ApiResponse.fail(401, "用户名或密码错误");
         }
 
