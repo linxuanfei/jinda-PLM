@@ -58,12 +58,12 @@
     <!-- 料号标签码（二维码 + Code128 条形码，支持下载/打印） -->
     <PartCodesModal v-model:open="codesOpen" :part="codesPart" />
 
-    <!-- 外购件引入认定（津达精简流程：选型初审→寻源与样品→质量确认→认定评审） -->
+    <!-- 外购件引入认定（津达：端子/胶壳/针座走精简流程，连接器含 IQC+试产） -->
     <StartProcessModal
       v-model:visible="introVisible"
       :business="introTarget"
-      process-key="jd-component-intro"
-      title="发起外购件引入认定"
+      :process-key="introProcessKey"
+      title="发起引入认定"
       @success="introVisible = false"
     />
 
@@ -1997,9 +1997,12 @@ const codesOpen = ref(false)
 const codesPart = computed(() => (part.value
   ? { number: part.value.number, name: part.value.name, version: part.value.displayVersion }
   : null))
-// 外购件引入认定（津达精简流程）：仅线束科外购 4 类型显示入口
+// 外购件引入认定（津达）：端子/胶壳/针座走精简流程；连接器保留 IQC+试产走完整流程
 const PURCHASED_TYPES = ['TERMINAL_PURCH', 'HOUSING_PURCH', 'HEADER_PURCH', 'CONNECTOR_PURCH']
 const isPurchasedType = computed(() => PURCHASED_TYPES.includes(part.value?.typeDefinitionCode))
+const introProcessKey = computed(() => (part.value?.typeDefinitionCode === 'CONNECTOR_PURCH'
+  ? 'jd-connector-intro'
+  : 'jd-component-intro'))
 const introVisible = ref(false)
 const introTarget = computed(() => (part.value
   ? {
