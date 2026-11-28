@@ -12,6 +12,7 @@
     :field-names="{ label: 'name', key: 'oid', value: valueField, children: 'children' }"
     style="width: 100%"
     @change="onSelectChange"
+    @dropdown-visible-change="onDropdownVisibleChange"
   />
 </template>
 
@@ -71,6 +72,18 @@ function onSelectChange(value) {
   }
   const node = findNodeByValue(docTypeTree.value, value, props.valueField)
   emit('change', node ? { oid: node.oid, code: node.code, name: node.name } : null)
+}
+
+/**
+ * 下拉打开时兜底重拉：组件挂在弹窗里、类型树异步加载，
+ * 用户点得比数据回来快时下拉会是空的（看起来像「点不了」）。
+ * 打开瞬间发现树还是空的就再拉一次，加载态由 loading 呈现。
+ */
+function onDropdownVisibleChange(open) {
+  // loading 守卫：onMounted 的请求还在途时反复开合下拉会发并发请求（2026-11-29 审查建议）
+  if (open && !loading.value && (!docTypeTree.value || docTypeTree.value.length === 0)) {
+    loadTree()
+  }
 }
 
 function findNodeByValue(nodes, value, field) {

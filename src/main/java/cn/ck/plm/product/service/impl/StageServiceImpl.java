@@ -140,11 +140,17 @@ public class StageServiceImpl implements StageService {
         if (existing == null) {
             throw new IllegalArgumentException("阶段不存在");
         }
-        // 只合并前端可编辑的字段，其余保持原值
+        // 只合并前端可编辑的字段，其余保持原值。
+        // 2026-11-29 复盘：原来漏了 showOnDashboard（toggle 端点设完被丢，API 200 库不变），
+        // icon/defaultFolders/managedObjectTypes 同样无法通过 PUT 修改 —— 一并补全。
         if (stage.getName() != null) existing.setName(stage.getName());
         if (stage.getDescription() != null) existing.setDescription(stage.getDescription());
         if (stage.getColor() != null) existing.setColor(stage.getColor());
         if (stage.getSortOrder() != null) existing.setSortOrder(stage.getSortOrder());
+        if (stage.getIcon() != null) existing.setIcon(stage.getIcon());
+        if (stage.getShowOnDashboard() != null) existing.setShowOnDashboard(stage.getShowOnDashboard());
+        if (stage.getDefaultFolders() != null) existing.setDefaultFolders(stage.getDefaultFolders());
+        if (stage.getManagedObjectTypes() != null) existing.setManagedObjectTypes(stage.getManagedObjectTypes());
         existing.setUpdatedAt(java.time.LocalDateTime.now());
         stageMapper.update(existing);
         return existing;
