@@ -68,6 +68,7 @@ public class FormFieldValueProvider implements SegmentValueProvider {
         String prefix = "";
         String suffix = "";
         String defaultValue = "";
+        boolean optional = false;
         Map<String, Object> valueMap = Collections.emptyMap();
         try {
             @SuppressWarnings("unchecked")
@@ -77,6 +78,7 @@ public class FormFieldValueProvider implements SegmentValueProvider {
             prefix = asString(configMap.get("prefix"));
             suffix = asString(configMap.get("suffix"));
             defaultValue = asString(configMap.get("default"));
+            optional = Boolean.TRUE.equals(configMap.get("optional"));
             Object rawMap = configMap.get("map");
             if (rawMap instanceof Map) {
                 @SuppressWarnings("unchecked")
@@ -96,6 +98,11 @@ public class FormFieldValueProvider implements SegmentValueProvider {
         String value = context == null ? null : asString(context.get(field));
         if (value == null || value.isBlank()) {
             value = defaultValue;
+        }
+        // 可选段（2026-11-28，B05 第 7 段「特殊码」）：值为空时整段不产出内容
+        // （不报错、不加前后缀）—— 特殊码是可选尾巴，不是必填段。
+        if ((value == null || value.isBlank()) && optional) {
+            return "";
         }
         if (value != null && !value.isBlank() && valueMap != null && valueMap.containsKey(value)) {
             value = asString(valueMap.get(value));
