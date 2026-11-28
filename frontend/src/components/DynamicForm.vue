@@ -774,6 +774,8 @@ function collectRequiredErrors(fields, errors) {
       collectRequiredErrors(field.children, errors)
       continue
     }
+    // visibleWhen 隐藏的字段不参与必填校验（否则「材料」塑胶/五金两个变体会互相报缺，2026-11-28）
+    if (!isFieldVisible(field, localFormData)) continue
     if (field.required && field.fieldName) {
       // 取值口径必须和渲染一致（RenderFields 是 formData ?? defaultValue ?? ''）：
       // 否则「带默认值的必填项」会一面显示着值、一面提示不能为空
