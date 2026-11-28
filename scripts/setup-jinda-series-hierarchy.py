@@ -6,7 +6,7 @@
 1) 分类树回退（事业部/品类结构不属于分类树，分类树只作物料目录）：
    - 「其他」及其子节点撤销：胶芯/盖子/锁扣/端子PIN 移回连接器根
    - 6 个行业子节点删除，「成品线束」改回「成品类」
-   - 「连接器」「线束」改回「津达连接器」「津达线束」
+   - 分类树根名保持最终口径「连接器」「线束」（津达产品根由 restructure-jinda-product-root.py 负责）
 
 2) 系列/型号树建「事业部 → 品类 → 系列」分组：
    - 连接器（贴片/针座/胶壳/端子/其他）
@@ -140,8 +140,8 @@ def main():
         if ident in ci:
             check(f"删除 {ident}", delete_cls(ci[ident]))
     check("成品线束→成品类", rename_cls(ci["jdh-product"], "成品类"))
-    check("连接器→津达连接器", rename_cls(ci["jinda-connector"], "津达连接器"))
-    check("线束→津达线束", rename_cls(ci["jinda-wire-harness"], "津达线束"))
+    check("分类树根名保持 连接器", rename_cls(ci["jinda-connector"], "连接器"))
+    check("分类树根名保持 线束", rename_cls(ci["jinda-wire-harness"], "线束"))
 
     print("===== 2. 系列树分组 =====")
     pi = pl_index()
