@@ -1975,6 +1975,10 @@ CREATE INDEX IF NOT EXISTS idx_part_container  ON ck_part(container_oid);
 CREATE INDEX IF NOT EXISTS idx_part_folder    ON ck_part(folder_oid);
 CREATE INDEX IF NOT EXISTS idx_part_stage     ON ck_part(stage_oid);
 CREATE INDEX IF NOT EXISTS idx_part_cls       ON ck_part(cls_oid);
+-- 2026-11-28（BUG-2 兜底）：租户内料号唯一。B05 规则无流水段，同规格重复创建必须在
+-- 数据库层也能拦住（应用层查重已在前，此索引防并发窗口与历史脚本直插）。
+-- number 可空：PostgreSQL 唯一索引允许多个 NULL，不影响未绑定编号规则的部件。
+CREATE UNIQUE INDEX IF NOT EXISTS idx_part_number_tenant_unique ON ck_part(number, tenant_oid);
 
 -- ==================== 部件子版本 (Part Iteration) ====================
 -- 参考 Windchill WTPart，与 Part 为 1:N 版本历史关系

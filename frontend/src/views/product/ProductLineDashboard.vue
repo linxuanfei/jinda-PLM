@@ -2548,7 +2548,8 @@ async function performSave() {
   if (editFormRef.value) {
     const errors = editFormRef.value.validate()
     if (errors.length > 0) {
-      message.warning(errors[0])
+      // P2-1（2026-11-28）：一次列出全部错误
+      message.warning(errors.join('；'))
       return false
     }
   }
@@ -2572,7 +2573,7 @@ async function performSave() {
       ? await updatePart(editEntityOid.value, payload)
       : await updateDocument(editEntityOid.value, payload)
     if (res.code === 200) return true
-    message.error(res.message || '保存失败')
+    // P2-2（2026-11-28）：拦截器已弹过，不再重复弹
     return false
   } catch (e) {
     message.error(e?.response?.data?.message || '保存失败')
@@ -2742,9 +2743,10 @@ async function confirmPart() {
   // BUG-1 修复（2026-11-28）：提交前跑 DynamicForm 必填校验 —— B05 六字段在
   // PART 创建布局里已标 required，此前只校验了名称、从未调用 validate()，空字段
   // 会生成 "T---P-" 半截号直接进主数据。
+  // P2-1（2026-11-28）：一次列出全部错误，不让用户逐个试错。
   if (partFormRef.value?.validate) {
     const errors = partFormRef.value.validate() || []
-    if (errors.length) { message.warning(errors[0]); return }
+    if (errors.length) { message.warning(errors.join('；')); return }
   }
   partModalSaving.value = true
   try {
@@ -2768,9 +2770,9 @@ async function confirmPart() {
       partModalVisible.value = false
       resetPartModal()
       refreshAfterPartCreated()
-    } else {
-      message.error(res.message || '创建失败')
     }
+    // P2-2（2026-11-28）：业务失败（如料号查重 400）不再弹第二次 ——
+    // axios 响应拦截器已按统一包装弹过 message.error，页面再弹就是双弹。
   } catch (e) {
     message.error(e?.response?.data?.message || '新建零组件失败')
   } finally { partModalSaving.value = false }

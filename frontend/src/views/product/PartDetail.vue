@@ -42,6 +42,9 @@
           </div>
         </div>
         <div class="pd-header-actions">
+          <a-button v-if="isPurchasedType" type="primary" ghost @click="introVisible = true">
+            <ShoppingOutlined /> 引入认定
+          </a-button>
           <a-button @click="codesOpen = true">
             <QrcodeOutlined /> 标签码
           </a-button>
@@ -54,6 +57,15 @@
 
     <!-- 料号标签码（二维码 + Code128 条形码，支持下载/打印） -->
     <PartCodesModal v-model:open="codesOpen" :part="codesPart" />
+
+    <!-- 外购件引入认定（津达精简流程：选型初审→寻源与样品→质量确认→认定评审） -->
+    <StartProcessModal
+      v-model:visible="introVisible"
+      :business="introTarget"
+      process-key="jd-component-intro"
+      title="发起外购件引入认定"
+      @success="introVisible = false"
+    />
 
     <a-spin :spinning="loading" tip="加载零组件详情...">
       <a-tabs v-model:activeKey="activeTab" class="pd-tabs">
@@ -1916,7 +1928,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeftOutlined, PlusOutlined, PlusSquareOutlined, PlusCircleOutlined, DownloadOutlined, PartitionOutlined, ApartmentOutlined, ExportOutlined, ImportOutlined, InfoCircleOutlined, LockOutlined, RollbackOutlined, EyeOutlined, FilterOutlined, DownOutlined, DeleteOutlined, UploadOutlined, DollarOutlined, SwapOutlined, ClusterOutlined, UndoOutlined, ClockCircleOutlined, ArrowRightOutlined, ArrowUpOutlined, ArrowDownOutlined, SaveOutlined, DiffOutlined, ExpandOutlined, FileTextOutlined, BookOutlined, CheckOutlined, SettingOutlined, InboxOutlined, CameraOutlined, HistoryOutlined, ReloadOutlined, QrcodeOutlined } from '@ant-design/icons-vue'
+import { ArrowLeftOutlined, PlusOutlined, PlusSquareOutlined, PlusCircleOutlined, DownloadOutlined, PartitionOutlined, ApartmentOutlined, ExportOutlined, ImportOutlined, InfoCircleOutlined, LockOutlined, RollbackOutlined, EyeOutlined, FilterOutlined, DownOutlined, DeleteOutlined, UploadOutlined, DollarOutlined, SwapOutlined, ClusterOutlined, UndoOutlined, ClockCircleOutlined, ArrowRightOutlined, ArrowUpOutlined, ArrowDownOutlined, SaveOutlined, DiffOutlined, ExpandOutlined, FileTextOutlined, BookOutlined, CheckOutlined, SettingOutlined, InboxOutlined, CameraOutlined, HistoryOutlined, ReloadOutlined, QrcodeOutlined, ShoppingOutlined } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import {
   getEntityByCode, getPartIterations,
@@ -1951,6 +1963,7 @@ import PartMpnPanel from '@/components/PartMpnPanel.vue'
 import RelatedProcesses from '@/components/RelatedProcesses.vue'
 import BomCostReportModal from '@/components/BomCostReportModal.vue'
 import PartCodesModal from '@/components/part/PartCodesModal.vue'
+import StartProcessModal from '@/components/StartProcessModal.vue'
 import BomSubstituteModal from '@/components/bom/BomSubstituteModal.vue'
 import CadConvertProgress from '@/components/cad/CadConvertProgress.vue'
 /**
@@ -1983,6 +1996,21 @@ const part = ref(null)
 const codesOpen = ref(false)
 const codesPart = computed(() => (part.value
   ? { number: part.value.number, name: part.value.name, version: part.value.displayVersion }
+  : null))
+// 外购件引入认定（津达精简流程）：仅线束科外购 4 类型显示入口
+const PURCHASED_TYPES = ['TERMINAL_PURCH', 'HOUSING_PURCH', 'HEADER_PURCH', 'CONNECTOR_PURCH']
+const isPurchasedType = computed(() => PURCHASED_TYPES.includes(part.value?.typeDefinitionCode))
+const introVisible = ref(false)
+const introTarget = computed(() => (part.value
+  ? {
+      oid: part.value.oid,
+      name: part.value.name,
+      code: part.value.number,
+      typeDefinitionCode: part.value.typeDefinitionCode,
+      typeDefinitionName: part.value.typeDefinitionName,
+      statusCode: part.value.statusCode,
+      statusName: part.value.statusName,
+    }
   : null))
 // 所属产品系列/型号
 const productContainer = ref(null)
@@ -3860,9 +3888,10 @@ async function confirmNewChild() {
   if (!newChildSelectedType.value) { message.warning('请选择零组件类型'); return }
   if (!newChildForm.value.name?.trim()) { message.warning('请输入零组件名称'); return }
   // BUG-1 修复（2026-11-28）：BOM 里新建子件同样要跑必填校验，空 B05 字段会生成半截号
+  // P2-1（2026-11-28）：一次列出全部错误
   if (newChildFormRef.value?.validate) {
     const errors = newChildFormRef.value.validate() || []
-    if (errors.length) { message.warning(errors[0]); return }
+    if (errors.length) { message.warning(errors.join('；')); return }
   }
   // 目标父件的迭代必须重新取：打开弹窗时的「自动检出」会新建工作副本迭代并把 BOM 行整份复制过去，
   // 沿用打开时抓的旧 iterationOid 会把新子件挂到历史版本上（列表刷新后看不到）
@@ -3889,7 +3918,7 @@ async function confirmNewChild() {
 
     const created = await createPart(payload)
     if (created?.code !== 200) {
-      message.error(created?.message || '创建零组件失败')
+      // P2-2（2026-11-28）：业务失败（查重等）拦截器已弹过，不再重复弹
       return
     }
     const child = created.data || {}
