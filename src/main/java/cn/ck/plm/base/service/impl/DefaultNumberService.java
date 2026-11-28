@@ -409,19 +409,23 @@ public class DefaultNumberService implements NumberService {
             NumberSegment seg = segments.get(i);
             String val = values.get(i);
             if ("SEPARATOR".equals(seg.getSegmentType()) && isConditionalSeparator(seg)) {
-                boolean hasContent = false;
+                String firstContent = null;
                 for (int j = i + 1; j < segments.size(); j++) {
                     if ("SEPARATOR".equals(segments.get(j).getSegmentType())) {
                         break;
                     }
                     String sub = values.get(j);
                     if (sub != null && !sub.isEmpty()) {
-                        hasContent = true;
+                        firstContent = sub;
                         break;
                     }
                 }
-                if (hasContent) {
-                    sb.append(val == null ? "" : val);
+                String sep = val == null ? "" : val;
+                // 2026-11-28（12 段边界）：后段若自带同前缀（如⑨段颜色 prefix="-"），
+                // 条件分隔符不再重复输出，否则【盖子/套子】这类「⑦⑧为空、⑨有值」的型态
+                // 会拼出双横杠（CO4--B3），应为 CO4-B3。
+                if (firstContent != null && !(sep.isEmpty() || firstContent.startsWith(sep))) {
+                    sb.append(sep);
                 }
             } else {
                 sb.append(val == null ? "" : val);
