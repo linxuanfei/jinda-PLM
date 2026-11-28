@@ -410,7 +410,14 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         // FormFieldValueProvider 会给出明确报错，不再静默写脏编号）。
         Map<String, Object> numberContext = ibaDataService.getValues(IBA_ENTITY_TYPE, sourceOid);
         numberService.generateNumberIfNeeded(copy, copy.getTypeDefinitionCode(), numberContext);
-        ensureNumberNotExists(copy);
+        // B05 规则没有流水段：另存为会生成与源件完全相同的编号。此时必须给用户明确指引，
+        // 而不是静默落重号（2026-11-28）。等 B05 增加流水/区分段后，另存为可正常产生新号。
+        if (copy.getNumber() != null && !copy.getNumber().trim().isEmpty()
+                && partMapper.countByNumber(copy.getNumber().trim(), TenantContext.get()) > 0) {
+            throw new IllegalArgumentException("另存为无法落库：料号 '" + copy.getNumber().trim()
+                    + "' 已存在 —— B05 编码规则没有流水段，同规格部件只能有一个料号；"
+                    + "如需复制部件，请用「新建」并修改 B05 段字段（间距/系列号/型态/型态码/P数/后缀）");
+        }
         partMapper.insert(copy);
 
         // 2. 复制最新 iteration 到新主对象（初始 iteration=1，复制 unit/source/view）

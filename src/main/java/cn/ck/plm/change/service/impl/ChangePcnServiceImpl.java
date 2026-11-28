@@ -75,6 +75,13 @@ public class ChangePcnServiceImpl implements ChangePcnService {
         if (mapper.selectByNoticeOid(noticeOid) != null) {
             throw new IllegalArgumentException("该通告已发布过 PCN，一张 ECN 只能发布一份");
         }
+        if (effectiveDate == null) {
+            throw new IllegalArgumentException("切换时间（生效日期）不能为空");
+        }
+        List<ChangeAffectedObject> objects = affectedMapper.selectByNotice(noticeOid);
+        if (objects == null || objects.isEmpty()) {
+            throw new IllegalArgumentException("该通告没有受影响对象，无法发布 PCN");
+        }
 
         ChangePcn pcn = new ChangePcn();
         pcn.setCode(nextCode());
@@ -85,7 +92,7 @@ public class ChangePcnServiceImpl implements ChangePcnService {
         pcn.setProductName(notice.getProductName());
         pcn.setChangeType(notice.getChangeType());
         pcn.setEffectiveDate(effectiveDate);
-        pcn.setItemsJson(snapshotItems(noticeOid));
+        pcn.setItemsJson(snapshotItems(objects));
         pcn.setStatus("PUBLISHED");
         pcn.setPublishedAt(LocalDateTime.now());
         pcn.setPublishedBy(UserContext.get());
@@ -123,8 +130,7 @@ public class ChangePcnServiceImpl implements ChangePcnService {
     }
 
     /** 新旧对照快照：发布时冻结受影响对象（料号/名称/旧版本/修订后版本/备注） */
-    private String snapshotItems(String noticeOid) {
-        List<ChangeAffectedObject> objects = affectedMapper.selectByNotice(noticeOid);
+    private String snapshotItems(List<ChangeAffectedObject> objects) {
         List<Map<String, Object>> items = new ArrayList<>(objects.size());
         for (ChangeAffectedObject o : objects) {
             Map<String, Object> item = new LinkedHashMap<>();

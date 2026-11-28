@@ -65,6 +65,13 @@
             <a-descriptions-item label="来源 ECN" :span="2">{{ detail.pcn.noticeOid }}</a-descriptions-item>
           </a-descriptions>
 
+          <div class="pcn-detail-actions">
+            <a-button size="small" @click="exportSingle">
+              <template #icon><DownloadOutlined /></template>
+              导出本单 CSV（{{ detail.pcn.code }}）
+            </a-button>
+          </div>
+
           <a-divider orientation="left">变更摘要</a-divider>
           <p class="pcn-summary">{{ detail.pcn.summary || '—' }}</p>
 
@@ -176,10 +183,35 @@ function exportCsv() {
       r.publishedBy, fmtTime(r.publishedAt), r.summary,
     ].map(csvCell).join(','))
   }
+  downloadCsv(lines, `PCN清单-${new Date().toISOString().slice(0, 10)}.csv`)
+}
+
+/** 单份 PCN 导出：文件名带 PCN 编号，可直接发客户 */
+function exportSingle() {
+  const p = detail.value.pcn
+  if (!p) return
+  const lines = []
+  lines.push(['津达电子 · 产品变更通知（PCN）'])
+  lines.push(['PCN 编号', p.code])
+  lines.push(['标题', p.name])
+  lines.push(['产品', p.productName || ''])
+  lines.push(['变更类型', p.changeType ? changeTypeLabel(p.changeType) : ''])
+  lines.push(['切换时间（生效）', p.effectiveDate || ''])
+  lines.push(['发布日期', fmtTime(p.publishedAt)])
+  lines.push(['变更摘要', p.summary || ''])
+  lines.push([])
+  lines.push(['料号', '名称', '旧版本', '新版本', '备注'])
+  for (const it of detail.value.items) {
+    lines.push([it.code, it.name, it.baseVersion || '', it.resultVersion || '待修订', it.note || ''])
+  }
+  downloadCsv(lines.map((row) => row.map(csvCell).join(',')), `${p.code}-产品变更通知.csv`)
+}
+
+function downloadCsv(lines, filename) {
   const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `PCN清单-${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = filename
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
@@ -221,6 +253,11 @@ onMounted(load)
   border-radius: 6px;
   padding: 10px 12px;
   margin: 0;
+}
+.pcn-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 10px 0 2px;
 }
 .pcn-arrow {
   margin: 0 6px;
