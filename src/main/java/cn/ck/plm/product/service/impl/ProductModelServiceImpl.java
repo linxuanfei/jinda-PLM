@@ -230,7 +230,7 @@ public class ProductModelServiceImpl implements ProductModelService, SoftTypeIns
         // 同名 Part：型号自己的 BOM 需要一个父件（不是复用父系列的那个 —— 型号的结构可能不同）
         containerPartProvisioner.provision(model.getName(), model.getOid(),
                 ContainerPartProvisioner.CONTAINER_MODEL,
-                stages.isEmpty() ? null : stages.get(0).getOid(), creator);
+                stages.isEmpty() ? null : stages.get(0).getOid(), creator, model.getCode());
 
         return model;
     }

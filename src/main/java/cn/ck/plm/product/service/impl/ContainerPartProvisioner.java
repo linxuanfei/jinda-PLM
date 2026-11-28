@@ -73,12 +73,19 @@ public class ContainerPartProvisioner {
      * @param containerType {@code PRODUCT_LINE} / {@code PRODUCT_MODEL}
      * @param stageOid      容器初始化出来的第一个阶段（概念阶段），找不到时为 null
      * @param creator       创建人 username（Part 的初始迭代也记这个）
+     * @param containerCode 系列 / 型号编码，直接作为同名 Part 的编号
      */
     public void provision(String containerName, String containerOid, String containerType,
-                          String stageOid, String creator) {
+                          String stageOid, String creator, String containerCode) {
         try {
             Part part = new Part();
             part.setName(containerName);
+            // 编号：容器编码即同名件编号（如「1.25T-1」系列的同名件编号就是 1.25T-1）。
+            // 不能让编码规则去生成 —— 部件规则已改为 B05 分段（间距/型态/P数…），
+            // 容器没有这些属性，规则生成出来会是 "T---P-" 这种半截号。
+            if (containerCode != null && !containerCode.trim().isEmpty()) {
+                part.setNumber(containerCode.trim());
+            }
             part.setTypeDefinitionCode(ROOT_PART_TYPE);
             part.setContainerOid(containerOid);
             part.setContainerType(containerType);

@@ -269,7 +269,8 @@ public class ProductLineServiceImpl implements ProductLineService, SoftTypeInsta
         // 同名 Part：BOM 的父件只能是一个 Part，先备好 —— 阶段已建完，落到概念阶段
         containerPartProvisioner.provision(productLine.getName(), productLine.getOid(),
                 ContainerPartProvisioner.CONTAINER_LINE,
-                stages.isEmpty() ? null : stages.get(0).getOid(), creator);
+                stages.isEmpty() ? null : stages.get(0).getOid(), creator,
+                productLine.getCode());
 
         return productLine;
     }
