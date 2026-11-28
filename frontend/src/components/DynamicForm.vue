@@ -13,7 +13,7 @@
         :layout="formLayout"
       >
         <RenderFields
-          :fields="layoutData.form?.fields || []"
+          :fields="visibleLayoutFields"
           :form-data="localFormData"
           :product-line-tree="productLineTree"
           :product-owner-tree="productOwnerTree"
@@ -358,6 +358,56 @@ watch(
 watch(
   () => ({ ...localFormData }),
   (val) => emit('update:modelValue', { ...val }),
+  { deep: true }
+)
+
+// ==================== 字段条件显隐（visibleWhen） ====================
+// 布局字段可配 visibleWhen：{ field: 'partType', in: ['W','Y'] } 或 { notIn: [...] }。
+// 用于「同一实体、不同型态显示不同编码字段」的场景（B05 12 段：选针座出包装/吸取盖，
+// 选端子出电镀方式/电镀材料）。隐藏的字段不可填，且会自动清空其值，避免残留值拼进料号。
+function isFieldVisible(field, data) {
+  const cond = field?.visibleWhen
+  if (!cond || !cond.field) return true
+  const raw = data?.[cond.field]
+  const val = raw == null ? '' : String(raw)
+  if (Array.isArray(cond.in)) return cond.in.some(x => String(x) === val)
+  if (Array.isArray(cond.notIn)) return !cond.notIn.some(x => String(x) === val)
+  if (cond.notEmpty) return val !== ''
+  return true
+}
+
+function filterFields(list, data) {
+  if (!Array.isArray(list)) return []
+  return list
+    .map(f => {
+      const isRow = f?.type === 'layout-row' || f?.uiComponent === 'layout-row'
+      if (isRow && Array.isArray(f.children)) {
+        return { ...f, children: f.children.filter(c => isFieldVisible(c, data)) }
+      }
+      return isFieldVisible(f, data) ? f : null
+    })
+    .filter(Boolean)
+}
+
+/** 按当前表单值过滤后的布局字段（visibleWhen 生效） */
+const visibleLayoutFields = computed(() => filterFields(layoutData.value?.form?.fields || [], localFormData))
+
+/** 条件字段被隐藏时清空其值（避免切换型态后残留旧段值拼进料号） */
+watch(
+  () => ({ ...localFormData }),
+  () => {
+    const walk = (list) => {
+      for (const f of list || []) {
+        if (Array.isArray(f.children)) { walk(f.children); continue }
+        if (f?.visibleWhen && f.fieldName && !isFieldVisible(f, localFormData)) {
+          if (localFormData[f.fieldName] != null && localFormData[f.fieldName] !== '') {
+            localFormData[f.fieldName] = ''
+          }
+        }
+      }
+    }
+    walk(layoutData.value?.form?.fields || [])
+  },
   { deep: true }
 )
 

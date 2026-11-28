@@ -389,15 +389,42 @@ public class DefaultNumberService implements NumberService {
      * @return 拼接后的编码字符串
      */
     private String buildCode(List<NumberSegment> segments, boolean doIncrement, Map<String, Object> context) {
-        StringBuilder sb = new StringBuilder();
-
+        // 1) 先逐段求值（SERIAL 递增只发生一次，不能因为预判而重复调用）
+        List<String> values = new java.util.ArrayList<>(segments.size());
         for (NumberSegment seg : segments) {
-            String type = seg.getSegmentType();
-            SegmentValueProvider matched = findProvider(type);
+            SegmentValueProvider matched = findProvider(seg.getSegmentType());
             if (matched != null) {
-                sb.append(matched.generate(seg, doIncrement, context));
+                values.add(matched.generate(seg, doIncrement, context));
             } else {
-                log.warn("未找到段类型 '{}' 对应的 Provider (段oid={})", type, seg.getOid());
+                log.warn("未找到段类型 '{}' 对应的 Provider (段oid={})", seg.getSegmentType(), seg.getOid());
+                values.add("");
+            }
+        }
+
+        // 2) 拼接；SEPARATOR 段可配 config={"conditional":true} —— 只有「它后面到下一个分隔符之间
+        //    有非空内容」时才输出。用于 B05 十二段：⑥材料后必须出现「-」再接⑦⑧，
+        //    但⑦⑧整组为空时不能留下孤零零的尾杠（2026-11-28）。
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < segments.size(); i++) {
+            NumberSegment seg = segments.get(i);
+            String val = values.get(i);
+            if ("SEPARATOR".equals(seg.getSegmentType()) && isConditionalSeparator(seg)) {
+                boolean hasContent = false;
+                for (int j = i + 1; j < segments.size(); j++) {
+                    if ("SEPARATOR".equals(segments.get(j).getSegmentType())) {
+                        break;
+                    }
+                    String sub = values.get(j);
+                    if (sub != null && !sub.isEmpty()) {
+                        hasContent = true;
+                        break;
+                    }
+                }
+                if (hasContent) {
+                    sb.append(val == null ? "" : val);
+                }
+            } else {
+                sb.append(val == null ? "" : val);
             }
         }
         // 2026-11-28（BUG-3 边界）：生成结果空 / 超长直接报错，不再落脏编号。
@@ -410,6 +437,12 @@ public class DefaultNumberService implements NumberService {
             throw new IllegalArgumentException("生成的编码超长（最多 100 字符，当前 " + code.length() + "）: " + code);
         }
         return code;
+    }
+
+    /** 分隔符是否配置为条件输出（config 含 "conditional":true，忽略空白） */
+    private boolean isConditionalSeparator(NumberSegment seg) {
+        String cfg = seg.getConfig();
+        return cfg != null && cfg.replace(" ", "").contains("\"conditional\":true");
     }
 
     /**
