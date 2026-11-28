@@ -9,6 +9,16 @@
     <a-spin :spinning="loadingChildren">
       <!-- 动态页签：从 ck_container 资源子库加载 -->
       <a-tabs v-model:activeKey="activeTab" class="er-tabs">
+        <!-- 零件库（2026-11-28 用户口径）：新建料号的主入口，放在第一个页签。
+             连接器（B05 编码）与线束（2026 版 JDW 编码）原则不同，分两个页签，各自建各自编号。
+             顺序按用户 11-28 指示：连接器料号第一、线束料号第二 -->
+        <a-tab-pane key="__parts-connector" tab="连接器料号">
+          <PartsLibrary scope="CONNECTOR" />
+        </a-tab-pane>
+        <a-tab-pane key="__parts-harness" tab="线束料号">
+          <PartsLibrary scope="HARNESS" />
+        </a-tab-pane>
+
         <a-tab-pane
           v-for="lib in visibleLibraries"
           :key="lib.code"
@@ -72,15 +82,6 @@
         <a-tab-pane v-if="hasMpn" key="__mpn" tab="MPN 库">
           <MpnManagement />
         </a-tab-pane>
-
-        <!-- 零件库（2026-11-28 用户口径）：新建料号的主入口。
-             连接器（B05 编码）与线束（2026 版 JDW 编码）原则不同，分两个页签，各自建各自编号 -->
-        <a-tab-pane key="__parts-connector" tab="连接器料号">
-          <PartsLibrary scope="CONNECTOR" />
-        </a-tab-pane>
-        <a-tab-pane key="__parts-harness" tab="线束料号">
-          <PartsLibrary scope="HARNESS" />
-        </a-tab-pane>
       </a-tabs>
     </a-spin>
   </div>
@@ -105,8 +106,10 @@ const hasMpn = computed(() => has('MPN_MANAGEMENT'))
 
 const loadingChildren = ref(false)
 const resourceChildren = ref([])
-// 默认激活第一个子库
-const activeTab = ref(undefined)
+// 默认激活「连接器料号」：它是新建料号的主入口（2026-11-28 用户口径，排第一页签）
+const activeTab = ref('__parts-connector')
+// 固定页签（不来自子库容器）：零件库两个页签始终存在，切换逻辑里不能把它们当成"失效页签"重置
+const FIXED_TAB_KEYS = new Set(['__parts-connector', '__parts-harness'])
 // 电子元器件库页（markRaw 避免响应式开销，组件无需变化）
 const componentLibraryView = markRaw(ComponentLibrary)
 // 封装·图符库页（左侧文件夹树 + 右侧封装/图符清单）
@@ -150,7 +153,9 @@ const visibleLibraries = computed(() =>
 
 // 能力是异步到的：若能力到达后当前选中的子库被过滤掉了，切到第一个可见的
 // （否则 activeTab 停在一个不存在的页签上，页面看起来是空的）
+// 零件库两个固定页签不在子库列表里，不能被误判成"失效页签"而重置掉
 watch(visibleLibraries, (list) => {
+  if (FIXED_TAB_KEYS.has(activeTab.value)) return
   if (list.length && !list.some(l => l.code === activeTab.value)) {
     activeTab.value = list[0].code
   }
