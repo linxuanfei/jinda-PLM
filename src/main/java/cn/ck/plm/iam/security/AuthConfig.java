@@ -69,12 +69,14 @@ public class AuthConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // 文件路径格式：/{tenantOid}/{category}/{uuid}.ext
-        // 直接映射 basePath 作为静态资源根目录
+        // 2026-11-30（P0 修复）：原 `/**` 全根映射让任何人拿到 storagePath 即可匿名下载任何文件，
+        // 整段绕过 /api/ckfiles 的角色控制（实测模具图纸 /files 目录匿名 200）。
+        // 收紧为仅 /media 目录（图片素材库，公开资产）：/files 目录一律不再静态对外，
+        // 只能走 /api/ckfiles/{oid}/stream|download（控制器内有受限文档守卫）。
         String location = basePath.toUri().toString();
         if (!location.endsWith("/")) location += "/";
-        log.info("文件资源映射: /** -> {}", location);
-        registry.addResourceHandler("/**")
+        log.info("文件资源映射: /*/media/** -> {}", location);
+        registry.addResourceHandler("/*/media/**")
                 .addResourceLocations(location)
                 .setCachePeriod(0);
     }

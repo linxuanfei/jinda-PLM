@@ -15,6 +15,7 @@ import cn.ck.plm.base.util.UserContext;
 import cn.ck.plm.document.service.DocumentAccessGuard;
 import cn.ck.plm.iam.dto.ApiResponse;
 import cn.ck.plm.iam.entity.User;
+import cn.ck.plm.iam.security.TokenInfo;
 import cn.ck.plm.iam.security.TokenStore;
 import cn.ck.plm.iam.service.api.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -127,6 +128,9 @@ public class CKFileController {
         }
         CKFile file = ckFileService.findByOid(oid);
         if (file == null) return ApiResponse.fail(404, "文件记录不存在");
+        // 2026-11-30（P0 修复）：不把 storagePath 带出查询响应 —— 路径格式公开，
+        // 带出去等于把文件位置交给所有人（上传响应仍需返回，前端上传后要拿它回显）。
+        file.setStoragePath(null);
         return ApiResponse.ok(file);
     }
 
@@ -184,10 +188,12 @@ public class CKFileController {
         if (header != null && header.startsWith("Bearer ")) {
             token = header.substring(7).trim();
         }
-        if (token == null || token.isEmpty() || tokenStore.validate(token) == null) {
+        // 2026-11-30：validate 只取一次 —— 原来连调两次，两次之间 token 恰过期会 NPE→500
+        TokenInfo info = (token == null || token.isEmpty()) ? null : tokenStore.validate(token);
+        if (info == null) {
             return ResponseEntity.status(401).build();
         }
-        if (!documentAccessGuard.mayViewRestricted(tokenStore.validate(token).getUsername())) {
+        if (!documentAccessGuard.mayViewRestricted(info.getUsername())) {
             return ResponseEntity.status(403).build();
         }
         return null;

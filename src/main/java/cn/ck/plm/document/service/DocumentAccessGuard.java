@@ -89,4 +89,31 @@ public class DocumentAccessGuard {
                 String.class, ckfileOid);
         return rows.isEmpty() ? null : rows.get(0);
     }
+
+    /**
+     * 附件所属文档的类型码：ck_attachment.owner_oid 是文档主对象时，附件随文档受限。
+     * 附件挂在其它宿主（变更单等）上时查不到 → null，视为不限制。
+     */
+    public String ownerDocTypeOfAttachment(String attachmentOid) {
+        if (attachmentOid == null || attachmentOid.isBlank()) {
+            return null;
+        }
+        List<String> rows = jdbcTemplate.queryForList(
+                "select d.type_definition_code from ck_attachment a "
+                        + "join ck_document d on d.oid = a.owner_oid "
+                        + "where a.oid = ? limit 1",
+                String.class, attachmentOid);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    /** 文档主对象的类型码（列表过滤用）；查不到返回 null */
+    public String docTypeOf(String docOid) {
+        if (docOid == null || docOid.isBlank()) {
+            return null;
+        }
+        List<String> rows = jdbcTemplate.queryForList(
+                "select type_definition_code from ck_document where oid = ? limit 1",
+                String.class, docOid);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
 }

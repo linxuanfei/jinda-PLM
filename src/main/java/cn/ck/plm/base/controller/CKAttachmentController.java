@@ -6,6 +6,9 @@
 package cn.ck.plm.base.controller;
 
 import cn.ck.plm.base.entity.CKAttachment;
+import cn.ck.plm.document.service.DocumentAccessGuard;
+import cn.ck.plm.iam.security.TokenInfo;
+import cn.ck.plm.iam.security.TokenStore;
 import cn.ck.plm.base.service.FileStorageService;
 import cn.ck.plm.base.service.api.CKAttachmentService;
 import cn.ck.plm.base.util.TenantContext;
@@ -13,6 +16,7 @@ import cn.ck.plm.base.util.UserContext;
 import cn.ck.plm.iam.dto.ApiResponse;
 import cn.ck.plm.iam.entity.User;
 import cn.ck.plm.iam.service.api.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -41,11 +45,17 @@ public class CKAttachmentController {
     private final CKAttachmentService attachmentService;
     private final FileStorageService fileStorage;
     private final UserService userService;
+    private final DocumentAccessGuard documentAccessGuard;
+    private final TokenStore tokenStore;
 
-    public CKAttachmentController(CKAttachmentService attachmentService, FileStorageService fileStorage, UserService userService) {
+    public CKAttachmentController(CKAttachmentService attachmentService, FileStorageService fileStorage,
+                                  UserService userService, DocumentAccessGuard documentAccessGuard,
+                                  TokenStore tokenStore) {
         this.attachmentService = attachmentService;
         this.fileStorage = fileStorage;
         this.userService = userService;
+        this.documentAccessGuard = documentAccessGuard;
+        this.tokenStore = tokenStore;
     }
 
     /** 从当前用户获取租户 oid */
@@ -95,13 +105,21 @@ public class CKAttachmentController {
     public ApiResponse<CKAttachment> getByOid(@PathVariable String oid) {
         CKAttachment att = attachmentService.findByOid(oid);
         if (att == null) return ApiResponse.fail(404, "附件不存在");
+        // 2026-11-30（P1）：附件元信息不外泄 storagePath（上传响应除外）
+        att.setStoragePath(null);
         return ApiResponse.ok(att);
     }
 
     /** 查询某业务对象的所有附件 */
     @GetMapping("/by-owner/{ownerOid}")
     public ApiResponse<List<CKAttachment>> listByOwner(@PathVariable String ownerOid) {
-        return ApiResponse.ok(attachmentService.findByOwner(ownerOid));
+        List<CKAttachment> list = attachmentService.findByOwner(ownerOid);
+        // 2026-11-30（P1）：无权者看不到受限文档（模具图纸）名下的附件行
+        boolean allowed = documentAccessGuard.mayViewRestricted(UserContext.get());
+        list.removeIf(a -> !allowed && a != null
+                && documentAccessGuard.isRestrictedType(documentAccessGuard.ownerDocTypeOfAttachment(a.getOid())));
+        list.forEach(a -> a.setStoragePath(null));
+        return ApiResponse.ok(list);
     }
 
     /** 删除附件 */
@@ -120,7 +138,20 @@ public class CKAttachmentController {
      * 直接塞进 {@code filename="…"} 会被浏览器截断成乱码。
      */
     @GetMapping("/{oid}/download")
-    public ResponseEntity<byte[]> download(@PathVariable String oid) {
+    public ResponseEntity<byte[]> download(@PathVariable String oid, HttpServletRequest request) {
+        // 2026-11-30（P1）：附件随文档受限 —— 模具图纸名下的附件同样要登录+角色
+        String ownerType = documentAccessGuard.ownerDocTypeOfAttachment(oid);
+        if (ownerType != null && documentAccessGuard.isRestrictedType(ownerType)) {
+            String header = request.getHeader("Authorization");
+            String token = (header != null && header.startsWith("Bearer ")) ? header.substring(7).trim() : null;
+            TokenInfo info = (token == null || token.isEmpty()) ? null : tokenStore.validate(token);
+            if (info == null) {
+                return ResponseEntity.status(401).build();
+            }
+            if (!documentAccessGuard.mayViewRestricted(info.getUsername())) {
+                return ResponseEntity.status(403).build();
+            }
+        }
         CKAttachment att = attachmentService.findByOid(oid);
         if (att == null) return ResponseEntity.notFound().build();
         try {

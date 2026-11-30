@@ -12,6 +12,7 @@ import cn.ck.plm.base.service.api.CKAttachmentService;
 import cn.ck.plm.base.service.api.NumberService;
 import cn.ck.plm.base.util.TenantContext;
 import cn.ck.plm.base.util.UserContext;
+import cn.ck.plm.document.service.DocumentAccessGuard;
 import cn.ck.plm.change.entity.ChangeActivity;
 import cn.ck.plm.change.entity.ChangeNotice;
 import cn.ck.plm.change.entity.ChangeRequest;
@@ -99,6 +100,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final ChangeRequestAffectedObjectMapper requestAffectedMapper;
     /** 对象快照：编码 / 名称 / 所属容器一律服务端回查，不接受前端传值 */
     private final ChangeObjectLookupMapper objectLookupMapper;
+    private final DocumentAccessGuard documentAccessGuard;
     /** 免审开关与 request 流程 key */
     private final ChangeConfigService configService;
     /** 发起评审流程；流程结束的回写走 {@code ChangeRequestReviewOutcomeHandler}，不在这里 */
@@ -116,7 +118,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                                    ProcessService processService,
                                    ChangeRequestAffectedObjectMapper requestAffectedMapper,
                                    ChangeObjectLookupMapper objectLookupMapper,
-                                   CKAttachmentService attachmentService) {
+                                   CKAttachmentService attachmentService,
+                                   DocumentAccessGuard documentAccessGuard) {
         this.mapper = mapper;
         this.activityMapper = activityMapper;
         this.issueMapper = issueMapper;
@@ -129,6 +132,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         this.requestAffectedMapper = requestAffectedMapper;
         this.objectLookupMapper = objectLookupMapper;
         this.attachmentService = attachmentService;
+        this.documentAccessGuard = documentAccessGuard;
     }
 
     private String tenantOid() { return TenantContext.get(); }
@@ -542,6 +546,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             collectInto(collected, objectLookupMapper.selectRelatedDocuments(oid, tenant));
             collectInto(collected, objectLookupMapper.selectRelatedEngDocuments(oid, tenant));
             collectInto(collected, objectLookupMapper.selectAlternateParts(oid, tenant));
+        }
+        // 2026-11-30（P2）：无权者看不到受限文档（模具图纸）的关联行
+        if (!documentAccessGuard.mayViewRestricted(UserContext.get())) {
+            collected.values().removeIf(row -> "DOCUMENT".equals(row.get("entityType"))
+                    && documentAccessGuard.isRestrictedType(
+                            documentAccessGuard.docTypeOf(stringOf(row.get("oid")))));
         }
         return new ArrayList<>(collected.values());
     }

@@ -7,6 +7,8 @@
 
 package cn.ck.plm.part.controller;
 
+import cn.ck.plm.base.util.UserContext;
+import cn.ck.plm.document.service.DocumentAccessGuard;
 import cn.ck.plm.iam.dto.ApiResponse;
 import cn.ck.plm.part.entity.PartDescribeLink;
 import cn.ck.plm.part.entity.PartIteration;
@@ -43,13 +45,16 @@ public class PartDocLinkController {
     private final PartDescribeLinkService describeLinkService;
     private final PartReferenceLinkService referenceLinkService;
     private final PartIterationMapper partIterationMapper;
+    private final DocumentAccessGuard documentAccessGuard;
 
     public PartDocLinkController(PartDescribeLinkService describeLinkService,
                                  PartReferenceLinkService referenceLinkService,
-                                 PartIterationMapper partIterationMapper) {
+                                 PartIterationMapper partIterationMapper,
+                                 DocumentAccessGuard documentAccessGuard) {
         this.describeLinkService = describeLinkService;
         this.referenceLinkService = referenceLinkService;
         this.partIterationMapper = partIterationMapper;
+        this.documentAccessGuard = documentAccessGuard;
     }
 
     // ==================== 查询 ====================
@@ -74,6 +79,16 @@ public class PartDocLinkController {
         }
         if (type == null || "REFERENCE".equals(type)) {
             result.addAll(referenceLinkService.findByPartIteration(iterOid));
+        }
+        // 2026-11-30（P2）：无权者看不到受限文档（模具图纸）的关联行
+        if (!documentAccessGuard.mayViewRestricted(UserContext.get())) {
+            result.removeIf(o -> {
+                String docOid = null;
+                if (o instanceof PartDescribeLink l) docOid = l.getDocMasterOid();
+                else if (o instanceof PartReferenceLink l) docOid = l.getDocMasterOid();
+                return docOid != null
+                        && documentAccessGuard.isRestrictedType(documentAccessGuard.docTypeOf(docOid));
+            });
         }
         return ApiResponse.ok(result);
     }
