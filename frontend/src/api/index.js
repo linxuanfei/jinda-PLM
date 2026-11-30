@@ -1340,6 +1340,11 @@ export function updateDocument(oid, data) {
   return request.put(`/documents/${oid}`, data)
 }
 
+/** 文档修订（大版本 +1，如 A → B），返回新版本信息 */
+export function newDocumentViewVersion(oid) {
+  return request.post(`/documents/${oid}/new-view-version`)
+}
+
 /** 删除文档 */
 export function deleteDocument(oid) {
   return request.delete(`/documents/${oid}`)

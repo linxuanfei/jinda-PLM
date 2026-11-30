@@ -1016,6 +1016,18 @@
                   <template v-else-if="column.key === 'docType'">
                     <a-tag color="blue" size="small">{{ record._docType || '-' }}</a-tag>
                   </template>
+                  <template v-else-if="column.key === 'version'">
+                    <a-tag size="small">{{ record._docVersion || '-' }}</a-tag>
+                    <a-tag v-if="record._docCheckedOut" color="orange" size="small">检出中</a-tag>
+                  </template>
+                  <template v-else-if="column.key === 'docActions'">
+                    <a-button type="link" size="small" @click="openDocNewVersionModal(record)">
+                      <UploadOutlined /> 上传新版本
+                    </a-button>
+                    <a-button type="link" size="small" @click="confirmDocRevise(record)">
+                      <BranchesOutlined /> 修订
+                    </a-button>
+                  </template>
                   <template v-else-if="column.key === 'createdAt'">
                     {{ fmtTime(record.createdAt) }}
                   </template>
@@ -1067,6 +1079,18 @@
                   </template>
                   <template v-else-if="column.key === 'docType'">
                     <a-tag color="blue" size="small">{{ record._docType || '-' }}</a-tag>
+                  </template>
+                  <template v-else-if="column.key === 'version'">
+                    <a-tag size="small">{{ record._docVersion || '-' }}</a-tag>
+                    <a-tag v-if="record._docCheckedOut" color="orange" size="small">检出中</a-tag>
+                  </template>
+                  <template v-else-if="column.key === 'docActions'">
+                    <a-button type="link" size="small" @click="openDocNewVersionModal(record)">
+                      <UploadOutlined /> 上传新版本
+                    </a-button>
+                    <a-button type="link" size="small" @click="confirmDocRevise(record)">
+                      <BranchesOutlined /> 修订
+                    </a-button>
                   </template>
                   <template v-else-if="column.key === 'createdAt'">
                     {{ fmtTime(record.createdAt) }}
@@ -1542,6 +1566,31 @@
       />
     </a-modal>
 
+    <!-- 上传新版本弹窗（2026-11-30：关联文档改小版本，检出→换主文件→检入） -->
+    <a-modal
+      v-model:visible="docNewVersionVisible"
+      title="上传新版本"
+      ok-text="上传并检入"
+      cancel-text="取消"
+      :confirm-loading="docNewVersionSaving"
+      @ok="confirmDocNewVersion"
+      @cancel="docNewVersionVisible = false"
+      width="520px"
+    >
+      <p style="margin-bottom: 8px">
+        文档：<b>{{ docNewVersionTarget?._docNumber || docNewVersionTarget?._docName || '-' }}</b>
+        <a-tag size="small" style="margin-left: 8px">当前 {{ docNewVersionTarget?._docVersion || '-' }}</a-tag>
+      </p>
+      <p style="color:#8c8c8c;font-size:12px;margin-bottom:12px">
+        上传新文件后自动「检出 → 保存 → 检入」，小版本 +1（如 A.1 → A.2）；要升大版本（A → B）请用列表里的「修订」。
+      </p>
+      <CKFileUploader
+        v-model:value="docNewVersionFileOid"
+        entity-code="DOCUMENT"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+      />
+    </a-modal>
+
     <!-- 添加关联文档弹窗（参考 REFERENCE / 说明 DESCRIPTION）：可搜索选择 Document 对象 -->
     <a-modal
       v-model:visible="addDocModalVisible"
@@ -1984,7 +2033,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeftOutlined, PlusOutlined, PlusSquareOutlined, PlusCircleOutlined, DownloadOutlined, PartitionOutlined, ApartmentOutlined, ExportOutlined, ImportOutlined, InfoCircleOutlined, LockOutlined, RollbackOutlined, EyeOutlined, FilterOutlined, DownOutlined, DeleteOutlined, UploadOutlined, DollarOutlined, SwapOutlined, ClusterOutlined, UndoOutlined, ClockCircleOutlined, ArrowRightOutlined, ArrowUpOutlined, ArrowDownOutlined, SaveOutlined, DiffOutlined, ExpandOutlined, FileTextOutlined, BookOutlined, CheckOutlined, SettingOutlined, InboxOutlined, CameraOutlined, HistoryOutlined, ReloadOutlined, QrcodeOutlined, ShoppingOutlined } from '@ant-design/icons-vue'
+import { ArrowLeftOutlined, PlusOutlined, PlusSquareOutlined, PlusCircleOutlined, DownloadOutlined, PartitionOutlined, ApartmentOutlined, ExportOutlined, ImportOutlined, InfoCircleOutlined, LockOutlined, RollbackOutlined, EyeOutlined, FilterOutlined, DownOutlined, DeleteOutlined, UploadOutlined, DollarOutlined, SwapOutlined, ClusterOutlined, UndoOutlined, ClockCircleOutlined, ArrowRightOutlined, ArrowUpOutlined, ArrowDownOutlined, SaveOutlined, DiffOutlined, ExpandOutlined, FileTextOutlined, BookOutlined, CheckOutlined, SettingOutlined, InboxOutlined, CameraOutlined, HistoryOutlined, ReloadOutlined, QrcodeOutlined, ShoppingOutlined, BranchesOutlined } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import {
   getEntityByCode, getPartIterations,
@@ -1997,6 +2046,8 @@ import {
   getPackageSymbolContext, getPackageSymbols, getFolderTree,
   listChangeNoticesByEntity,
   getDocuments, getDocument, getFolderDocumentDetails, getStages, createSoftTypeInstance, setLifecycleState,
+  updateDocument, newDocumentViewVersion, checkoutDocument as checkoutDocApi, checkinDocument as checkinDocApi,
+  undoCheckoutDocument as undoCheckoutDocApi,
   getProductLine, getProductModel, getProductLines, getProductModels, getClassificationIBAs,
   getClassification,
   checkoutPart, checkinPart, undoCheckoutPart,
@@ -2012,6 +2063,7 @@ import {
 // 问题状态 / 严重度的文案与色板与「持续改进」页同源，避免两处各写一套映射
 import { ISSUE_STATUS_LABEL, ISSUE_STATUS_COLOR, ISSUE_SEVERITY_LABEL, ISSUE_SEVERITY_COLOR } from '@/utils/issueFlow'
 import UnitSelect from '@/components/UnitSelect.vue'
+import CKFileUploader from '@/components/CKFileUploader.vue'
 import BomSubstituteGroupModal from '@/components/bom/BomSubstituteGroupModal.vue'
 import DataTable from '@/components/DataTable.vue'
 import DynamicForm from '@/components/DynamicForm.vue'
@@ -4915,8 +4967,10 @@ function onRemoveAlternates() {
 /** 关联文档清单列定义 */
 const docLinkColumns = [
   { title: '文档', key: 'doc', ellipsis: true },
-  { title: '文档类型', key: 'docType', width: 140 },
-  { title: '关联时间', key: 'createdAt', width: 160 },
+  { title: '文档类型', key: 'docType', width: 130 },
+  { title: '版本', key: 'version', width: 90 },
+  { title: '关联时间', key: 'createdAt', width: 150 },
+  { title: '操作', key: 'docActions', width: 200 },
 ]
 
 const docLinksLoading = ref(false)
@@ -4940,6 +4994,8 @@ async function loadDocLinks() {
       let docName = '-'
       let docNumber = '-'
       let docType = '-'
+      let docVersion = '-'
+      let docCheckedOut = false
       if (link.docMasterOid) {
         try {
           const r = await getEntityByCode('DOCUMENT', link.docMasterOid)
@@ -4947,9 +5003,11 @@ async function loadDocLinks() {
           docName = d.name || '-'
           docNumber = d.number || '-'
           docType = d.typeDefinitionCode || '-'
+          docVersion = d.displayVersion || '-'
+          docCheckedOut = !!d.checkedOut
         } catch { /* 忽略单个文档查询失败 */ }
       }
-      return { ...link, _docName: docName, _docNumber: docNumber, _docType: docType }
+      return { ...link, _docName: docName, _docNumber: docNumber, _docType: docType, _docVersion: docVersion, _docCheckedOut: docCheckedOut }
     }))
   } catch {
     docLinksList.value = []
@@ -5068,6 +5126,98 @@ async function confirmUploadDoc() {
   } finally {
     uploadDocSaving.value = false
   }
+}
+
+// ==================== 文档改版（2026-11-30 用户问：图纸改动怎么升版本） ====================
+/** 上传新版本弹窗：小版本 +1（A.1 → A.2），流程 = 检出 → 换主文件 → 检入 */
+const docNewVersionVisible = ref(false)
+const docNewVersionSaving = ref(false)
+const docNewVersionTarget = ref(null)   // 关联文档行 { docMasterOid, _docName, _docNumber, _docVersion }
+const docNewVersionFileOid = ref('')
+
+function openDocNewVersionModal(record) {
+  if (!record?.docMasterOid) {
+    message.warning('该关联缺少文档信息，无法改版')
+    return
+  }
+  docNewVersionTarget.value = record
+  docNewVersionFileOid.value = ''
+  docNewVersionVisible.value = true
+}
+
+async function confirmDocNewVersion() {
+  const target = docNewVersionTarget.value
+  if (!target?.docMasterOid) return
+  if (!docNewVersionFileOid.value) {
+    message.warning('请先上传新文件')
+    return
+  }
+  docNewVersionSaving.value = true
+  try {
+    // 检出 → 替换主文件 → 检入（小版本 A.x → A.x+1）
+    const co = await checkoutDocApi(target.docMasterOid, '上传新版本')
+    if (co?.code !== 200) {
+      message.error(co?.message || '检出失败（文档可能已被别人检出）')
+      return
+    }
+    // 更新是全量列 UPDATE：先取 master 合并，只换主文件，避免把容器/阶段/类型冲成 null（2026-11-30 实测踩坑）
+    const masterRes = await getDocument(target.docMasterOid)
+    const master = (masterRes?.code === 200 ? masterRes.data : null) || {}
+    const up = await updateDocument(target.docMasterOid, { ...master, ckfileOid: docNewVersionFileOid.value })
+    if (up?.code !== 200) {
+      await undoCheckoutDocSafe(target.docMasterOid)
+      message.error(up?.message || '保存新文件失败')
+      return
+    }
+    const ci = await checkinDocApi(target.docMasterOid)
+    if (ci?.code !== 200) {
+      message.warning(ci?.message || '文件已保存但仍处于检出状态，请手动检入')
+    } else {
+      message.success(`已更新：${target._docNumber || target._docName || ''}（小版本 +1）`)
+    }
+    docNewVersionVisible.value = false
+    docNewVersionFileOid.value = ''
+    await loadDocLinks()
+  } catch (e) {
+    message.error(e?.response?.data?.message || '更新失败')
+  } finally {
+    docNewVersionSaving.value = false
+  }
+}
+
+async function undoCheckoutDocSafe(docOid) {
+  try {
+    await undoCheckoutDocApi(docOid)
+  } catch { /* 回滚失败不掩盖主错误 */ }
+}
+
+/** 修订：大版本 +1（A → B），从大版本开新小版本 */
+function confirmDocRevise(record) {
+  if (!record?.docMasterOid) {
+    message.warning('该关联缺少文档信息，无法修订')
+    return
+  }
+  Modal.confirm({
+    title: '修订文档',
+    content: `将「${record._docNumber || record._docName || '-'}」从当前版本（${record._docVersion || '-'}）升大版本（如 A → B）？修订后料号仍关联到最新版本。`,
+    okText: '修订',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        const res = await newDocumentViewVersion(record.docMasterOid)
+        if (res?.code === 200) {
+          message.success(`已修订：${record._docNumber || record._docName || ''}（大版本 +1）`)
+          await loadDocLinks()
+        } else {
+          message.error(res?.message || '修订失败')
+          return Promise.reject()
+        }
+      } catch (e) {
+        message.error(e?.response?.data?.message || '修订失败')
+        return Promise.reject()
+      }
+    },
+  })
 }
 
 /** 添加文档弹窗状态（复用「添加替代件」的容器选项与列定义，关键词本地过滤） */
