@@ -72,6 +72,7 @@
             :options="typeOptions"
             :disabled="typesLoading"
             :not-found-content="typesLoading ? '类型加载中…' : '暂无可用类型，重开弹窗会重新加载'"
+            :list-height="480"
             show-search
             :filter-option="filterTypeOption"
             @change="onTypeChange"
@@ -258,8 +259,11 @@ async function loadTypes() {
         .filter(c => CONNECTOR_TYPE_CODES.includes(c.code))
         .map(c => ({ label: c.name || c.code, value: c.code, oid: c.oid }))
     } else {
+      // 线束：按编码原则顺序（C成品/S半成品/W线材/T端子/H胶壳/Z针座/L连接器/G套管/E元器件/K刀模/P胶料/F辅料）排，
+      // 不再跟类型树顺序（树顺序会把常用「线材/刀模」压到下拉最底、首屏看不到，2026-11-30 用户反馈「乱」）
       typeOptions.value = children
         .filter(c => HARNESS_TYPE_CODES.includes(c.code))
+        .sort((a, b) => HARNESS_TYPE_CODES.indexOf(a.code) - HARNESS_TYPE_CODES.indexOf(b.code))
         .map(c => ({ label: `${c.name || c.code}（${c.code}）`, value: c.code, oid: c.oid }))
     }
     typesLoaded.value = true
