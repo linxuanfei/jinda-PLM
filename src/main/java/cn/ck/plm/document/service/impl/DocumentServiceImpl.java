@@ -9,6 +9,8 @@ import cn.ck.plm.cls.service.api.ClsIbaDataService;
 import cn.ck.plm.cls.service.impl.ClsIbaDataSupport;
 import cn.ck.plm.document.service.api.DocumentService;
 import cn.ck.plm.softtype.dto.SoftTypeInstanceResult;
+import cn.ck.plm.product.entity.Folder;
+import cn.ck.plm.product.mapper.FolderMapper;
 import cn.ck.plm.softtype.entity.TypeDefinition;
 import cn.ck.plm.softtype.mapper.TypeDefinitionMapper;
 import cn.ck.plm.softtype.service.api.SoftTypeInstanceCapability;
@@ -60,6 +62,8 @@ public class DocumentServiceImpl implements DocumentService, SoftTypeInstanceCap
     private final ClsIbaDataSupport clsIbaDataSupport;
     private final ClsIbaDataService clsIbaDataService;
     private final ObjectMapper objectMapper;
+    /** 挂系列文档缺省落「阶段首文件夹」（研发资料按文件夹树组织） */
+    private final FolderMapper folderMapper;
 
     public DocumentServiceImpl(DocumentMapper documentMapper,
                                 DocumentIterationMapper iterationMapper,
@@ -72,7 +76,8 @@ public class DocumentServiceImpl implements DocumentService, SoftTypeInstanceCap
                                 IbaDataSupport ibaDataSupport,
                                 ClsIbaDataSupport clsIbaDataSupport,
                                 ClsIbaDataService clsIbaDataService,
-                                ObjectMapper objectMapper) {
+                                ObjectMapper objectMapper,
+                                FolderMapper folderMapper) {
         this.documentMapper = documentMapper;
         this.iterationMapper = iterationMapper;
         this.typeDefinitionMapper = typeDefinitionMapper;
@@ -85,6 +90,7 @@ public class DocumentServiceImpl implements DocumentService, SoftTypeInstanceCap
         this.clsIbaDataSupport = clsIbaDataSupport;
         this.clsIbaDataService = clsIbaDataService;
         this.objectMapper = objectMapper;
+        this.folderMapper = folderMapper;
     }
 
     // ==================== 能力宿主策略（SoftTypeInstanceCapability）====================
@@ -230,6 +236,17 @@ public class DocumentServiceImpl implements DocumentService, SoftTypeInstanceCap
         }
 
         numberService.generateNumberIfNeeded(document, document.getTypeDefinitionCode());
+        // 2026-11-30：挂系列（产品线/型号）的文档缺省落该阶段首个文件夹 —— 研发资料页
+        // 按「阶段 → 文件夹树」组织，folder 为空的文档在研发资料里根本看不到（用户实测踩到）。
+        if (document.getFolderOid() == null && document.getStageOid() != null
+                && ("PRODUCT_LINE".equals(document.getContainerType())
+                    || "PRODUCT_MODEL".equals(document.getContainerType()))) {
+            List<Folder> stageFolders = folderMapper.selectByOwnerAndStage(
+                    document.getContainerOid(), document.getStageOid());
+            if (stageFolders != null && !stageFolders.isEmpty()) {
+                document.setFolderOid(stageFolders.get(0).getOid());
+            }
+        }
         documentMapper.insert(document);
 
         DocumentIteration iter = new DocumentIteration();

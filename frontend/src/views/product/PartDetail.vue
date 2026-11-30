@@ -5162,7 +5162,13 @@ async function confirmDocNewVersion() {
     }
     // 更新是全量列 UPDATE：先取 master 合并，只换主文件，避免把容器/阶段/类型冲成 null（2026-11-30 实测踩坑）
     const masterRes = await getDocument(target.docMasterOid)
-    const master = (masterRes?.code === 200 ? masterRes.data : null) || {}
+    if (masterRes?.code !== 200 || !masterRes.data) {
+      // 取不到 master 就不能提交（空对象全量更新会把容器/阶段冲成 null）——回滚检出并提示重试
+      await undoCheckoutDocSafe(target.docMasterOid)
+      message.error('读取文档信息失败，请重试')
+      return
+    }
+    const master = masterRes.data
     const up = await updateDocument(target.docMasterOid, { ...master, ckfileOid: docNewVersionFileOid.value })
     if (up?.code !== 200) {
       await undoCheckoutDocSafe(target.docMasterOid)
