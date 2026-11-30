@@ -175,10 +175,26 @@ public class DocumentServiceImpl implements DocumentService, SoftTypeInstanceCap
     }
 
     @Override
+    @Transactional
     public Object updateInstance(String oid, Map<String, Object> body) {
         Document document = objectMapper.convertValue(body, Document.class);
         document.setOid(oid);
+        // 2026-11-30（P0 修复）：上传新版本 = 检出 → 换主文件 → 检入。
+        // 旧实现只写 master 的容器/阶段，ckfileOid 被整个丢弃 —— 版本号 +1 但文件没换。
+        // 校验放在 update 之前：未检出时直接给业务提示（而不是先撞 master 全量 UPDATE 的 DB 约束）。
+        String ckfileOid = ibaDataSupport.getString(body, "ckfileOid");
+        DocumentIteration checkedOutIter = null;
+        if (ckfileOid != null && !ckfileOid.isBlank()) {
+            checkedOutIter = requireCheckedOutIteration(oid);
+        }
         Document updated = update(document);
+        if (checkedOutIter != null) {
+            checkedOutIter.setCkfileOid(ckfileOid);
+            checkedOutIter.setUpdatedAt(LocalDateTime.now());
+            iterationMapper.update(checkedOutIter);
+            log.info("上传新版本绑定主文件: docOid={}, iteration={}.{}, ckfileOid={}",
+                    oid, checkedOutIter.getRevision(), checkedOutIter.getIteration(), ckfileOid);
+        }
         // 分类 IBA（迭代级，entity_oid = 最新迭代 oid）
         DocumentIteration latest = findLatestIteration(oid);
         String iterOid = latest != null ? latest.getOid() : oid;
@@ -186,6 +202,18 @@ public class DocumentServiceImpl implements DocumentService, SoftTypeInstanceCap
         // 实体 IBA（合并保存，保留未提交字段）
         ibaDataSupport.mergeIbaValues(IBA_ENTITY_TYPE, oid, body);
         return updated;
+    }
+
+    /** 上传新版本前置校验：最新迭代必须处于检出中（正式版本不允许直接换文件） */
+    private DocumentIteration requireCheckedOutIteration(String docOid) {
+        DocumentIteration latest = findLatestIteration(docOid);
+        if (latest == null) {
+            throw new IllegalStateException("文档没有迭代，无法绑定主文件");
+        }
+        if (!latest.isCheckedOut()) {
+            throw new IllegalStateException("文档未检出，请先检出再替换主文件");
+        }
+        return latest;
     }
 
     @Override
