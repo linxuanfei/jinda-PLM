@@ -38,6 +38,8 @@
           <a-menu-item v-if="showDownload && record.ckfileOid" key="download"><DownloadOutlined /> 下载主文件</a-menu-item>
           <a-menu-divider />
           <a-menu-item key="move"><SwapOutlined /> {{ moveLabel }}</a-menu-item>
+          <!-- 挂到系列：把企业资源库里的料号归入某产品系列/型号容器，系列页「物料清单」即可见（2026-11-30 用户问询） -->
+          <a-menu-item v-if="moveMode === 'category' && !isEngDoc" key="moveProduct"><ApartmentOutlined /> 挂到系列</a-menu-item>
           <!-- 当前状态在模板里没开"可修订"就不出现（后端 ensureRevisable 同样会拒） -->
           <a-menu-item v-if="record.revisable !== false" key="revise"><BranchesOutlined /> 修订</a-menu-item>
           <a-menu-divider />
@@ -159,7 +161,7 @@
     <!-- 移动 / 变更分类 -->
     <a-modal
       v-model:visible="moveVisible"
-      :title="moveLabel"
+      :title="moveTitle"
       ok-text="确定"
       cancel-text="取消"
       :confirm-loading="saving"
@@ -168,7 +170,7 @@
     >
       <p style="margin-bottom:16px">对象：<b>{{ record.code || record.name }}</b></p>
       <a-form layout="vertical">
-        <a-form-item :label="moveMode === 'category' ? '目标分类' : '目标位置'" required>
+        <a-form-item :label="moveTargetLabel" required>
           <a-tree-select
             v-model:value="moveTargetOid"
             :tree-data="moveTree"
@@ -272,7 +274,7 @@ import {
   EyeOutlined, FormOutlined, CopyOutlined, HistoryOutlined, LockOutlined,
   EditOutlined, CheckOutlined, RollbackOutlined, DownloadOutlined,
   SwapOutlined, BranchesOutlined, ExperimentOutlined, SendOutlined,
-  DeleteOutlined, DownOutlined,
+  DeleteOutlined, DownOutlined, ApartmentOutlined,
 } from '@ant-design/icons-vue'
 import DynamicForm from '@/components/DynamicForm.vue'
 import StartProcessModal from '@/components/StartProcessModal.vue'
@@ -281,7 +283,7 @@ import {
   renamePart, saveAsPart, getPartIterations, movePart,
   checkoutPart as checkoutPartApi, checkinPart as checkinPartApi,
   undoCheckoutPart as undoCheckoutPartApi, deletePart, deletePartLatestIteration,
-  updatePart, getDocumentDownloadUrl, getLibraryCategoryTree,
+  updatePart, getDocumentDownloadUrl, getLibraryCategoryTree, getProductLineTree,
   // 工程数据（EngineeringDocument：CAD 设计数据 / 封装 / 图符）宿主接口
   renameEngineeringDocument, moveEngineeringDocument,
   checkoutEngineeringDocument, checkinEngineeringDocument, undoCheckoutEngineeringDocument,
@@ -394,6 +396,7 @@ function onMenuClick({ key }) {
     case 'undoCheckout': return doUndoCheckout()
     case 'download': return doDownload()
     case 'move': return openMove()
+    case 'moveProduct': return openMove('product')
     case 'revise': return doRevise()
     case 'lifecycle': return openLifecycle()
     case 'workflow': return openStartProcess()
@@ -622,16 +625,56 @@ async function doDownload() {
   }
 }
 
-// ==================== 移动 / 变更分类 ====================
+// ==================== 移动 / 变更分类 / 挂到系列 ====================
 
 const moveVisible = ref(false)
 const moveLoading = ref(false)
 const moveTargetOid = ref(undefined)
 const categoryTree = ref([])
+/** 产品系列/型号树（挂到系列用），节点带 nodeType 以便提交 containerType */
+const productTree = ref([])
+/** 本次移动弹窗的类型：'default'（按 moveMode 走分类/文件夹）或 'product'（挂到系列） */
+const moveKind = ref('default')
 
-async function openMove() {
+/** 产品树节点 { value, title, nodeType }（从 /product-lines/tree 映射） */
+function toProductTreeOption(nodes) {
+  return (nodes || []).map(n => ({
+    value: n.oid,
+    title: n.name || n.code,
+    nodeType: n.nodeType === 'PRODUCT_MODEL' ? 'PRODUCT_MODEL' : 'PRODUCT_LINE',
+    children: n.children?.length ? toProductTreeOption(n.children) : undefined,
+  }))
+}
+
+function findProductNodeType(tree, oid) {
+  for (const n of tree || []) {
+    if (n.value === oid) return n.nodeType
+    if (n.children?.length) {
+      const hit = findProductNodeType(n.children, oid)
+      if (hit) return hit
+    }
+  }
+  return 'PRODUCT_LINE'
+}
+
+async function openMove(kind = 'default') {
   moveTargetOid.value = undefined
+  moveKind.value = kind
   moveVisible.value = true
+  if (kind === 'product') {
+    if (!productTree.value.length) {
+      moveLoading.value = true
+      try {
+        const res = await getProductLineTree()
+        productTree.value = toProductTreeOption(res?.code === 200 ? (res.data || []) : [])
+      } catch {
+        productTree.value = []
+      } finally {
+        moveLoading.value = false
+      }
+    }
+    return
+  }
   // 分类模式：按需加载元器件分类树
   if (props.moveMode === 'category' && !categoryTree.value.length) {
     moveLoading.value = true
@@ -656,16 +699,37 @@ function toTreeOption(n) {
 }
 
 const moveTree = computed(() =>
-  props.moveMode === 'category' ? categoryTree.value : props.moveTreeData
+  moveKind.value === 'product' ? productTree.value
+    : (props.moveMode === 'category' ? categoryTree.value : props.moveTreeData)
+)
+
+/** 弹窗标题：挂到系列 / 变更分类 / 移动 */
+const moveTitle = computed(() =>
+  moveKind.value === 'product' ? '挂到系列'
+    : (props.moveMode === 'category' ? '变更分类' : '移动')
+)
+
+/** 目标选择器标签：目标系列/型号 / 目标分类 / 目标位置 */
+const moveTargetLabel = computed(() =>
+  moveKind.value === 'product' ? '目标系列/型号'
+    : (props.moveMode === 'category' ? '目标分类' : '目标位置')
 )
 
 async function confirmMove() {
   if (!moveTargetOid.value) { message.warning('请选择目标'); return }
   saving.value = true
   try {
-    const res = props.moveMode === 'category'
-      ? await api.value.update(props.record.oid, { clsOid: moveTargetOid.value })
-      : await api.value.move(props.record.oid, { folderOid: moveTargetOid.value })
+    let res
+    if (moveKind.value === 'product') {
+      res = await api.value.move(props.record.oid, {
+        containerOid: moveTargetOid.value,
+        containerType: findProductNodeType(productTree.value, moveTargetOid.value),
+      })
+    } else if (props.moveMode === 'category') {
+      res = await api.value.update(props.record.oid, { clsOid: moveTargetOid.value })
+    } else {
+      res = await api.value.move(props.record.oid, { folderOid: moveTargetOid.value })
+    }
     if (res?.code === 200) { moveVisible.value = false; done('操作成功') }
     else message.error(res?.message || '操作失败')
   } catch (e) {
