@@ -1027,6 +1027,9 @@
                     <a-button type="link" size="small" @click="confirmDocRevise(record)">
                       <BranchesOutlined /> 修订
                     </a-button>
+                    <a-button type="link" size="small" @click="openDocHistory(record)">
+                      <HistoryOutlined /> 历史版本
+                    </a-button>
                   </template>
                   <template v-else-if="column.key === 'createdAt'">
                     {{ fmtTime(record.createdAt) }}
@@ -1090,6 +1093,9 @@
                     </a-button>
                     <a-button type="link" size="small" @click="confirmDocRevise(record)">
                       <BranchesOutlined /> 修订
+                    </a-button>
+                    <a-button type="link" size="small" @click="openDocHistory(record)">
+                      <HistoryOutlined /> 历史版本
                     </a-button>
                   </template>
                   <template v-else-if="column.key === 'createdAt'">
@@ -1564,6 +1570,52 @@
         :current-stage-oid="uploadDocCtx.stageOid"
         v-model="uploadDocForm"
       />
+    </a-modal>
+
+    <!-- 历史版本弹窗（2026-11-30：以前的版本图纸也能看/下载） -->
+    <a-modal
+      v-model:visible="docHistoryVisible"
+      title="历史版本"
+      :footer="null"
+      width="640px"
+    >
+      <p style="margin-bottom: 8px">
+        文档：<b>{{ docHistoryTarget?._docNumber || docHistoryTarget?._docName || '-' }}</b>
+      </p>
+      <a-table
+        :data-source="docHistoryRows"
+        :loading="docHistoryLoading"
+        row-key="oid"
+        size="small"
+        :pagination="false"
+        :locale="{ emptyText: '暂无历史版本' }"
+      >
+        <a-table-column title="版本" key="ver" :width="90">
+          <template #default="{ record }">
+            <a-tag :color="record.latest ? 'blue' : 'default'" size="small">{{ record.displayVersion || '-' }}</a-tag>
+          </template>
+        </a-table-column>
+        <a-table-column title="状态" key="status" :width="100">
+          <template #default="{ record }">{{ record._statusName }}</template>
+        </a-table-column>
+        <a-table-column title="检出" key="co" :width="110">
+          <template #default="{ record }">
+            <a-tag v-if="record.checkedOut" color="orange" size="small">检出中</a-tag>
+            <span v-else style="color:#8c8c8c">已检入</span>
+          </template>
+        </a-table-column>
+        <a-table-column title="创建时间" key="ct" :width="160">
+          <template #default="{ record }">{{ fmtTime(record.createdAt) }}</template>
+        </a-table-column>
+        <a-table-column title="主文件" key="file" :width="110">
+          <template #default="{ record }">
+            <a-button v-if="record._hasFile" type="link" size="small" @click="downloadDocIteration(record)">
+              <DownloadOutlined /> 下载
+            </a-button>
+            <span v-else style="color:#bfbfbf">无</span>
+          </template>
+        </a-table-column>
+      </a-table>
     </a-modal>
 
     <!-- 上传新版本弹窗（2026-11-30：关联文档改小版本，检出→换主文件→检入） -->
@@ -2046,7 +2098,7 @@ import {
   getPackageSymbolContext, getPackageSymbols, getFolderTree,
   listChangeNoticesByEntity,
   getDocuments, getDocument, getFolderDocumentDetails, getStages, createSoftTypeInstance, setLifecycleState,
-  updateDocument, newDocumentViewVersion, checkoutDocument as checkoutDocApi, checkinDocument as checkinDocApi,
+  updateDocument, newDocumentViewVersion, checkoutDocument as checkoutDocApi, checkinDocument as checkinDocApi, getDocumentIterations, getDocumentDownloadUrl,
   undoCheckoutDocument as undoCheckoutDocApi,
   getProductLine, getProductModel, getProductLines, getProductModels, getClassificationIBAs,
   getClassification,
@@ -5126,6 +5178,64 @@ async function confirmUploadDoc() {
   } finally {
     uploadDocSaving.value = false
   }
+}
+
+// ==================== 文档历史版本（2026-11-30 用户问：以前的版本图纸看不到） ====================
+/** 历史版本弹窗：列出该文档所有迭代（A.1/A.2/B.1），旧版本文件可单独下载 */
+const docHistoryVisible = ref(false)
+const docHistoryLoading = ref(false)
+const docHistoryTarget = ref(null)
+const docHistoryRows = ref([])
+
+async function openDocHistory(record) {
+  if (!record?.docMasterOid) {
+    message.warning('该关联缺少文档信息，无法查看历史版本')
+    return
+  }
+  docHistoryTarget.value = record
+  docHistoryRows.value = []
+  docHistoryVisible.value = true
+  docHistoryLoading.value = true
+  try {
+    const res = await getDocumentIterations(record.docMasterOid)
+    const list = res?.code === 200 ? (res.data || []) : []
+    docHistoryRows.value = list.map(it => ({
+      ...it,
+      _statusName: it.status?.displayName || it.status?.name || it.status?.code || '-',
+      _hasFile: !!it.ckfileOid,
+    }))
+  } catch (e) {
+    message.error(e?.response?.data?.message || '加载历史版本失败')
+  } finally {
+    docHistoryLoading.value = false
+  }
+}
+
+/** 下载某个历史版本的主文件（普通文档直接开链接；模具图纸等受限文档走带 token 的拉取） */
+function downloadDocIteration(row) {
+  if (!row?.ckfileOid) {
+    message.warning('这个版本没有主文件')
+    return
+  }
+  const url = getDocumentDownloadUrl(row.ckfileOid)
+  const restricted = String(docHistoryTarget.value?._docType || '').toUpperCase() === 'DOC_MOLD_DRAWING'
+  if (restricted) {
+    fetch(url, { headers: { Authorization: 'Bearer ' + (localStorage.getItem('token') || '') } })
+      .then(r => {
+        if (!r.ok) throw new Error(r.status === 403 ? '无权下载该文档（模具图纸仅模具相关人员可见）' : '下载失败(' + r.status + ')')
+        return r.blob()
+      })
+      .then(blob => {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = `${docHistoryTarget.value?._docNumber || 'doc'}-${row.displayVersion || ''}`
+        a.click()
+        URL.revokeObjectURL(a.href)
+      })
+      .catch(e => message.error(e.message))
+    return
+  }
+  window.open(url, '_blank')
 }
 
 // ==================== 文档改版（2026-11-30 用户问：图纸改动怎么升版本） ====================

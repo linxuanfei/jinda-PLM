@@ -1323,6 +1323,15 @@ export function getLibraryParts(typeCodes, keyword) {
   return request.get('/parts/library', { params: { typeCodes, keyword } })
 }
 
+/**
+ * 零件库清单 + 版本概况（2026-11-30 用户要求在企业页看到版本）：
+ * 在原清单字段上补 displayVersion / statusCode / statusName / partCheckedOut /
+ * drawingVersion / drawingDocNumber / drawingDocName / drawingDocOid。
+ */
+export function getLibraryPartsOverview(typeCodes, keyword) {
+  return request.get('/parts/library/overview', { params: { typeCodes, keyword } })
+}
+
 /** 查询零组件历史版本 */
 export function getPartIterations(oid) {
   return request.get(`/parts/${oid}/iterations`)

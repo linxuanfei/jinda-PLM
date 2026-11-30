@@ -24,19 +24,35 @@
       :loading="loading"
       row-key="oid"
       size="middle"
+      scroll-x="max-content"
       :pagination="{ pageSize: 20, showSizeChanger: false, showTotal: (t) => `共 ${t} 条` }"
     >
-      <a-table-column title="料号" data-index="number" :width="230">
+      <a-table-column title="料号" data-index="number" :width="220">
         <template #default="{ record }">
           <a v-if="record.number" class="pl-link" @click="openDetail(record)">{{ record.number }}</a>
           <span v-else style="color:#bfbfbf">-</span>
         </template>
       </a-table-column>
-      <a-table-column title="名称" data-index="name" />
-      <a-table-column title="类型" data-index="typeDefinitionCode" :width="140">
+      <a-table-column title="名称" data-index="name" :width="200" />
+      <a-table-column title="类型" data-index="typeDefinitionCode" :width="130">
         <template #default="{ record }">{{ typeName(record.typeDefinitionCode) }}</template>
       </a-table-column>
-      <a-table-column title="创建时间" data-index="createdAt" :width="170">
+      <!-- 料号版本 / 图纸版本：2026-11-30 用户要求企业页直接看到版本（图纸改版后一眼能看出改到哪一版） -->
+      <a-table-column title="料号版本" key="partVersion" :width="110">
+        <template #default="{ record }">
+          <a-tag v-if="record.displayVersion" color="blue" size="small">{{ record.displayVersion }}</a-tag>
+          <span v-else style="color:#bfbfbf">-</span>
+        </template>
+      </a-table-column>
+      <a-table-column title="图纸版本" key="drawingVersion" :width="130">
+        <template #default="{ record }">
+          <a-tooltip v-if="record.drawingVersion" :title="`${record.drawingDocNumber || ''} ${record.drawingDocName || ''}`.trim()">
+            <a-tag color="green" size="small">{{ record.drawingVersion }}</a-tag>
+          </a-tooltip>
+          <span v-else style="color:#bfbfbf">未关联</span>
+        </template>
+      </a-table-column>
+      <a-table-column title="创建时间" data-index="createdAt" :width="160">
         <template #default="{ record }">{{ fmt(record.createdAt) }}</template>
       </a-table-column>
       <a-table-column title="操作" key="actions" :width="130" fixed="right">
@@ -192,7 +208,7 @@ import DynamicForm from '@/components/DynamicForm.vue'
 import CKFileUploader from '@/components/CKFileUploader.vue'
 import PartRowActionMenu from '@/components/PartRowActionMenu.vue'
 import {
-  getLibraryParts, createPart, getResourceRoot, getProductLineTree, movePart,
+  getLibraryParts, getLibraryPartsOverview, createPart, getResourceRoot, getProductLineTree, movePart,
   getTypeDefinitionTree, getTypeClassificationLink,
   getClassificationByIdentifier, getTypeNumberRuleLink, getNumberRule,
   getStages, createSoftTypeInstance, createPartDocLink,
@@ -251,7 +267,16 @@ const keyword = ref('')
 async function load() {
   loading.value = true
   try {
-    const res = await getLibraryParts(listTypeCodes.value.join(','), keyword.value?.trim() || '')
+    // 带版本概况的清单（料号版本/图纸版本）；接口不可用时回退旧清单，列表不至于空
+    let res
+    try {
+      res = await getLibraryPartsOverview(listTypeCodes.value.join(','), keyword.value?.trim() || '')
+    } catch {
+      res = null
+    }
+    if (!res || res?.code !== 200) {
+      res = await getLibraryParts(listTypeCodes.value.join(','), keyword.value?.trim() || '')
+    }
     rows.value = res?.code === 200 ? (res.data || []) : []
   } catch {
     rows.value = []
