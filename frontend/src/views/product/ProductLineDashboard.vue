@@ -1502,7 +1502,7 @@ import { getProductLine, getProductLineChildren, getProductLineStats, getFolderT
          checkoutEngineeringDocument, checkinEngineeringDocument, undoCheckoutEngineeringDocument,
          getStages, getFolderDocumentDetails, getDocumentDownloadUrl, createPart, createFunctional, getTypeDefinitionTree, getPartsByFolder, deletePart, deletePartLatestIteration, renamePart, saveAsPart, movePart,
          getPartIterations, getDocumentIterations, getClassification, getClassificationIBAs,
-         updatePart, updateDocument, getProductLineTree, getProductModels, getResourceChildren,
+         updatePart, updateDocument, getProductLineTree, getProductModels, getResourceChildren, getResourceRoot,
          getLibraryCategoryTree, getElectronicComponentContext, getPackageSymbolContext,
          reviseObject, resolveReviseEntityType, resolveEntityApiPath,
         listMethodologyInstances, getDeliverableArtifactSummary, tailorInstance, getIssueGateCheck,
@@ -4325,12 +4325,14 @@ async function loadMoveProductTree() {
   moveProductLoading.value = true
   try {
     // 两条来源互不影响：系列树拿不到也要把资源库列出来（它是另一类目标）
-    const [lineRes, libRes] = await Promise.all([
+    const [lineRes, libRes, rootRes] = await Promise.all([
       getProductLineTree(),
       getResourceChildren().catch(() => null),
+      getResourceRoot().catch(() => null),
     ])
     const lines = lineRes?.code === 200 ? (lineRes.data || []) : []
     const libs = libRes?.code === 200 ? (libRes.data || []) : []
+    const rootLib = rootRes?.code === 200 ? (rootRes.data || null) : null
     moveLibraries.value = libs
     const tree = []
     const meta = {}
@@ -4362,14 +4364,9 @@ async function loadMoveProductTree() {
     for (const line of lines) {
       tree.push(await buildNode(line))
     }
-    // 资源库分组：分组节点本身不可选（它只是把子库归到一处），子库是可移动的目标
-    if (libs.length) {
-      tree.push({
-        title: '资源库',
-        value: MOVE_LIBRARY_GROUP,
-        key: MOVE_LIBRARY_GROUP,
-        selectable: false,
-        children: libs.map(l => {
+    // 资源库分组：分组节点本身不可选（它只是把子库归到一处），子库与根容器是可移动的目标
+    if (libs.length || rootLib) {
+      const libNodes = libs.map(l => {
           meta[l.oid] = {
             nodeType: 'RESOURCE_LIBRARY',
             containerType: l.containerType || 'CORP_RESOURCE',
@@ -4378,7 +4375,23 @@ async function loadMoveProductTree() {
             name: l.name,
           }
           return { title: l.name || l.code, value: l.oid, key: l.oid }
-        }),
+      })
+      // 2026-11-30（P1）：企业资源库根容器也是合法目标（API move 一直支持，旧树只列了子库）
+      if (rootLib) {
+        meta[rootLib.oid] = {
+          nodeType: 'RESOURCE_LIBRARY',
+          containerType: rootLib.containerType || 'CORP_RESOURCE',
+          code: rootLib.code || '',
+          name: rootLib.name || '企业资源库',
+        }
+        libNodes.unshift({ title: rootLib.name || '企业资源库', value: rootLib.oid, key: rootLib.oid })
+      }
+      tree.push({
+        title: '资源库',
+        value: MOVE_LIBRARY_GROUP,
+        key: MOVE_LIBRARY_GROUP,
+        selectable: false,
+        children: libNodes,
       })
     }
     moveProductTree.value = tree
@@ -4558,8 +4571,8 @@ async function confirmMove() {
     moveLibraryStageOid.value = stageOid
   }
   if (toLibrary && !stageOid) {
-    message.error('该资源库未配置阶段，无法归档：请先在该资源库下配置阶段后再移动')
-    return
+    // 2026-11-30：ck_part.stage_oid 已可空，未配阶段的库（如「其他」或资源库根）允许直接归档到库根
+    message.warning('该资源库未配置阶段，将直接归档到库根')
   }
   // 分类归档的资源库不涉及文件夹；其余目标（系列/型号、按文件夹组织的资源库）用文件夹
   const folderOid = moveLibUsesCategory.value ? '' : (moveSelectedFolder.value || '')

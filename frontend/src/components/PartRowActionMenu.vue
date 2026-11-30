@@ -662,16 +662,15 @@ async function openMove(kind = 'default') {
   moveKind.value = kind
   moveVisible.value = true
   if (kind === 'product') {
-    if (!productTree.value.length) {
-      moveLoading.value = true
-      try {
-        const res = await getProductLineTree()
-        productTree.value = toProductTreeOption(res?.code === 200 ? (res.data || []) : [])
-      } catch {
-        productTree.value = []
-      } finally {
-        moveLoading.value = false
-      }
+    // 每次打开都重拉：会话中新建的产品线/型号要能立刻被选到（树很小，代价可忽略）
+    moveLoading.value = true
+    try {
+      const res = await getProductLineTree()
+      productTree.value = toProductTreeOption(res?.code === 200 ? (res.data || []) : [])
+    } catch {
+      productTree.value = []
+    } finally {
+      moveLoading.value = false
     }
     return
   }

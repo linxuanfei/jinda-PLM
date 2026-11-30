@@ -5,6 +5,8 @@ import cn.ck.plm.part.entity.Part;
 import cn.ck.plm.part.entity.PartIteration;
 import cn.ck.plm.part.mapper.PartMapper;
 import cn.ck.plm.part.mapper.PartIterationMapper;
+import cn.ck.plm.product.entity.Stage;
+import cn.ck.plm.product.mapper.StageMapper;
 import cn.ck.plm.part.service.api.PartService;
 import cn.ck.plm.softtype.entity.TypeDefinition;
 import cn.ck.plm.cls.service.api.ClsIbaDataService;
@@ -75,6 +77,8 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
     private final ObjectMapper objectMapper;
     /** 版本级数据复制（BOM/关联文档/工程数据关联/分类 IBA）—— 与检出共用同一实现 */
     private final PartVersionDataCloner versionDataCloner;
+    /** 挂到系列/型号时给缺省阶段兜底（按阶段过滤视图要用） */
+    private final StageMapper stageMapper;
 
     public PartServiceImpl(PartMapper partMapper,
                             PartIterationMapper iterationMapper,
@@ -91,7 +95,8 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
                             ResourceLibraryService resourceLibraryService,
                             IBADataService ibaDataService,
                             ObjectMapper objectMapper,
-                            PartVersionDataCloner versionDataCloner) {
+                            PartVersionDataCloner versionDataCloner,
+                            StageMapper stageMapper) {
         this.partMapper = partMapper;
         this.iterationMapper = iterationMapper;
         this.typeDefinitionMapper = typeDefinitionMapper;
@@ -108,6 +113,7 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         this.ibaDataService = ibaDataService;
         this.objectMapper = objectMapper;
         this.versionDataCloner = versionDataCloner;
+        this.stageMapper = stageMapper;
     }
 
     // ==================== 能力宿主策略（SoftTypeInstanceCapability）====================
@@ -464,6 +470,19 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         return copy;
     }
 
+    /** 目标产品容器（系列/型号）的首个「仪表盘可见」阶段；都不可见时退第一行，查不到返回 null */
+    private String defaultStageOf(String containerOid) {
+        List<Stage> stages = stageMapper.selectByOwnerOid(containerOid);
+        if (stages == null || stages.isEmpty()) {
+            return null;
+        }
+        return stages.stream()
+                .filter(s -> Boolean.TRUE.equals(s.getShowOnDashboard()))
+                .findFirst()
+                .orElse(stages.get(0))
+                .getOid();
+    }
+
     @Override
     @Transactional
     public Part move(String oid, String containerOid, String containerType, String folderOid, String stageOid,
@@ -475,7 +494,14 @@ public class PartServiceImpl implements PartService, SoftTypeInstanceCapability 
         existing.setContainerOid(normalizeOid(containerOid));
         existing.setContainerType(containerType);
         existing.setFolderOid(normalizeOid(folderOid));
-        existing.setStageOid(normalizeOid(stageOid));
+        String effectiveStage = normalizeOid(stageOid);
+        // 2026-11-30（35cf86e 审查问题 1）：挂到系列/型号时前端只传容器、不带阶段，
+        // 置 null 会让该件在系列页「按阶段过滤」视图里消失 —— 缺省落到目标容器的首个可见阶段。
+        if (effectiveStage == null
+                && ("PRODUCT_LINE".equals(containerType) || "PRODUCT_MODEL".equals(containerType))) {
+            effectiveStage = defaultStageOf(existing.getContainerOid());
+        }
+        existing.setStageOid(effectiveStage);
         // 分类节点（元器件库/标准件库/通用件库按分类归档）：null = 本次不涉及分类，保持原值
         if (clsOid != null) {
             existing.setClsOid(normalizeOid(clsOid));
