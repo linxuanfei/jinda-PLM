@@ -407,7 +407,7 @@ async function ensureProductTree() {
     if (req !== productTreeReq) return   // 已有更新的在途请求，丢弃本次结果
     productTree.value = toProductTreeOption(res?.code === 200 ? (res.data || []) : [])
   } catch {
-    if (req === productTreeReq) productTree.value = []
+    // 失败保留上次成功加载的树：网络抖动时下拉不闪空（重开/切型态会再拉）
   } finally {
     if (req === productTreeReq) productTreeLoading.value = false
   }
