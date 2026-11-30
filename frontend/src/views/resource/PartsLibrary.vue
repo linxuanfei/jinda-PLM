@@ -397,17 +397,19 @@ function findProductNodeType(tree, oid) {
   return 'PRODUCT_LINE'
 }
 
-/** 懒加载产品树：只在选了成品类型时拉（树很小，但没必要每次开弹窗都拉） */
+/** 产品树：每次请求都重拉（与行菜单「挂到系列」口径一致），会话内新建的系列/型号立即可选 */
+let productTreeReq = 0
 async function ensureProductTree() {
-  if (productTree.value.length || productTreeLoading.value) return
+  const req = ++productTreeReq
   productTreeLoading.value = true
   try {
     const res = await getProductLineTree()
+    if (req !== productTreeReq) return   // 已有更新的在途请求，丢弃本次结果
     productTree.value = toProductTreeOption(res?.code === 200 ? (res.data || []) : [])
   } catch {
-    productTree.value = []
+    if (req === productTreeReq) productTree.value = []
   } finally {
-    productTreeLoading.value = false
+    if (req === productTreeReq) productTreeLoading.value = false
   }
 }
 
