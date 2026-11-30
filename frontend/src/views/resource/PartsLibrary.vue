@@ -156,6 +156,24 @@
           :type-definition-oid="selectedTypeOid"
           v-model="form"
         />
+        <!-- 规格书上传：2026-11-30 用户要求——线束新建料号在表单下方直接上传规格书，
+             线束成品必填，其余类型可选；创建后自动生成「规格书」文档挂到本料号 -->
+        <div v-if="!isConnector" style="margin-top: 12px">
+          <div style="color: #8c8c8c">
+            规格书上传
+            <a-tag v-if="selectedTypeCode === 'HARNESS_PRODUCT'" color="red" size="small">必填</a-tag>
+            <a-tag v-else color="default" size="small">可选</a-tag>
+          </div>
+          <CKFileUploader
+            v-model:value="specFileOid"
+            entity-code="DOCUMENT"
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+            style="margin-top: 4px"
+          />
+          <div style="color: #8c8c8c; font-size: 12px; margin-top: 4px">
+            创建料号时自动生成「规格书」文档并挂到本料号；客户改规格书，后续在料号「关联文档」里直接传新版即可。
+          </div>
+        </div>
       </div>
       <div v-else style="padding: 24px 0; text-align: center; color: #999">
         <inbox-outlined style="font-size: 32px; color: #d9d9d9; margin-bottom: 8px; display: block" />
@@ -171,11 +189,13 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { PlusOutlined, InboxOutlined } from '@ant-design/icons-vue'
 import DynamicForm from '@/components/DynamicForm.vue'
+import CKFileUploader from '@/components/CKFileUploader.vue'
 import PartRowActionMenu from '@/components/PartRowActionMenu.vue'
 import {
   getLibraryParts, createPart, getResourceRoot, getProductLineTree, movePart,
   getTypeDefinitionTree, getTypeClassificationLink,
   getClassificationByIdentifier, getTypeNumberRuleLink, getNumberRule,
+  getStages, createSoftTypeInstance, createPartDocLink,
 } from '@/api'
 
 const props = defineProps({
@@ -370,6 +390,8 @@ const isFinishedType = computed(() => {
 const attachSeriesOid = ref(undefined)
 const productTree = ref([])
 const productTreeLoading = ref(false)
+/** 线束建号时上传的规格书（ckfileOid）—— 线束成品必填；创建后自动生成 DOC_SPEC 并挂料号 */
+const specFileOid = ref('')
 
 /** 产品系列/型号树 → tree-select 数据（nodeType 用于提交 containerType） */
 function toProductTreeOption(nodes) {
@@ -435,6 +457,8 @@ function openCreate() {
   selectedRuleName.value = ''
   // 每次打开都清空上次选的系列，避免顺手把料号挂错系列
   attachSeriesOid.value = undefined
+  // 规格书每次重开都清空，防止上一单的文件串到下一单
+  specFileOid.value = ''
   if (isConnector.value) {
     // 连接器：大类默认成品，型态留空等选；类型树没到就兜底重拉
     selectedCategory.value = 'finished'
@@ -504,11 +528,57 @@ function resetCreate() {
   selectedTypeOid.value = ''
   selectedClsOid.value = ''
   attachSeriesOid.value = undefined
+  specFileOid.value = ''
   form.value = {}
+}
+
+/** 建完料号后把规格书落成 DOC_SPEC 文档并挂到料号（说明文档）。
+ *  容器：选了系列 → 该系列；没选 → 技术文档知识库（阶段取容器首阶段，新口径即「立项」）。 */
+async function createSpecDoc(partOid, partNumber) {
+  if (!specFileOid.value) return true
+  const TECH_DOC_CONTAINER = '8522eaff-53bd-4503-aa5a-6f02159037c1'
+  const containerOid = attachSeriesOid.value || TECH_DOC_CONTAINER
+  const containerType = attachSeriesOid.value
+    ? findProductNodeType(productTree.value, attachSeriesOid.value)
+    : 'CORP_RESOURCE'
+  let stageOid = null
+  try {
+    const r = await getStages(containerOid)
+    const list = r?.code === 200 ? (r.data || []) : []
+    stageOid = list[0]?.oid || null
+  } catch {
+    stageOid = null
+  }
+  if (!stageOid) return false
+  try {
+    const res = await createSoftTypeInstance({
+      name: `规格书-${partNumber || '新料号'}`,
+      typeDefinitionCode: 'DOC_SPEC',
+      containerOid,
+      containerType,
+      ownerOid: containerOid,
+      stageOid,
+      folderOid: null,
+      ckfileOid: specFileOid.value,
+      description: '线束料号建号时上传的规格书（自动生成）',
+    })
+    if (res?.code !== 200) return false
+    const doc = res.data || {}
+    if (!doc.oid) return false
+    const link = await createPartDocLink({ partOid, docMasterOid: doc.oid, linkType: 'DESCRIBES' })
+    return link?.code === 200
+  } catch {
+    return false
+  }
 }
 
 async function confirmCreate() {
   if (!form.value.name?.trim()) { message.warning('请输入零组件名称'); return }
+  // 线束成品：规格书必填（2026-11-30 用户要求），其余线束类型可选
+  if (!isConnector.value && selectedTypeCode.value === 'HARNESS_PRODUCT' && !specFileOid.value) {
+    message.warning('线束成品必须上传规格书（在表单下方「规格书上传」处上传）')
+    return
+  }
   // 与系列/型号新建同口径：提交前跑 DynamicForm 必填校验（B05 六字段等），一次列全
   if (formRef.value?.validate) {
     const errors = formRef.value.validate() || []
@@ -543,13 +613,21 @@ async function confirmCreate() {
         }
       }
       const label = created.number || created.name || ''
+      // 规格书：有文件才建文档；失败不吞建号结果，只提醒
+      let specOk = true
+      if (specFileOid.value && created.oid) {
+        specOk = await createSpecDoc(created.oid, created.number)
+      }
       if (attached) {
-        message.success(`料号创建成功并已挂到所选系列：${label}`)
+        message.success(`料号创建成功并已挂到所选系列：${label}${specFileOid.value && specOk ? '，规格书已挂上' : ''}`)
       } else if (wantSeries) {
         // 料号已经建出来了，别因为挂系列失败让用户以为没建成
         message.warning(`料号已创建：${label}；但挂到系列失败，请在列表行菜单「挂到系列」重试`)
       } else {
-        message.success(`料号创建成功：${label}`)
+        message.success(`料号创建成功：${label}${specFileOid.value && specOk ? '，规格书已挂上' : ''}`)
+      }
+      if (specFileOid.value && !specOk) {
+        message.warning('规格书文档创建失败，请稍后在料号「关联文档」里补传')
       }
       createVisible.value = false
       resetCreate()
