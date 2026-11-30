@@ -51,6 +51,7 @@
           :key="configVersion"
           v-if="loaded.notice"
           v-model:status="tabStatus.notice"
+          :request-enabled="requestEnabled"
           @changed="loadStats('notice')"
         />
       </a-tab-pane>

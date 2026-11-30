@@ -180,11 +180,17 @@
             :operation-code="modal.isEdit ? 'update' : 'create'"
             :widget-options="{ issueOptions: modal.seedIssues }"
             :readonly-fields="lockedFields"
+            :hidden-fields="hiddenFormFields"
             skip-resource-loading
           />
           <div v-if="!modal.isEdit" class="chg-hint">
-            已关闭 / 已取消的问题无法关联。未选来源请求时，变更类型 / 分级 / 优先级 / 变更原因 / 执行方案 必须填全；
-            选了来源请求则由 ECR 带入（判定类字段只读，变更原因与执行方案可改写）。
+            <template v-if="props.requestEnabled">
+              已关闭 / 已取消的问题无法关联。未选来源请求时，变更类型 / 分级 / 优先级 / 变更原因 / 执行方案 必须填全；
+              选了来源请求则由 ECR 带入（判定类字段只读，变更原因与执行方案可改写）。
+            </template>
+            <template v-else>
+              已关闭 / 已取消的问题无法关联。变更类型 / 分级 / 优先级 / 变更原因 / 执行方案 必须填全。
+            </template>
           </div>
         </a-tab-pane>
 
@@ -365,10 +371,12 @@
               </a-tag>
             </a-descriptions-item>
             <a-descriptions-item label="责任人">{{ drawer.notice.owner || '—' }}</a-descriptions-item>
-            <!-- 来源请求可点：执行人常要回看 ECR 的原因 / 方案，只给一个编号等于让他自己去找 -->
-            <a-descriptions-item label="来源请求">
+            <!-- 来源请求可点：执行人常要回看 ECR 的原因 / 方案，只给一个编号等于让他自己去找。
+                 ECR 功能关闭（二合一）时入口已隐藏，只展示编号不提供跳转 -->
+            <a-descriptions-item v-if="props.requestEnabled || drawer.request" label="来源请求">
               <template v-if="drawer.request">
-                <a class="chg-link" @click="openSourceRequest(drawer.request.oid)">{{ drawer.request.code }}</a>
+                <a v-if="props.requestEnabled" class="chg-link" @click="openSourceRequest(drawer.request.oid)">{{ drawer.request.code }}</a>
+                <span v-else>{{ drawer.request.code }}</span>
                 <div v-if="drawer.request.name" class="chg-muted">{{ drawer.request.name }}</div>
               </template>
               <span v-else class="chg-muted">—</span>
@@ -842,7 +850,11 @@ const pageSize = ref(20)
  * （整棵树是一次性挂上去的），会直接报 "Failed to locate Teleport target"。统计与筛选因此都归父级，
  * 本面板只按 `props.status` 取数，列表刷新后回 `changed` 让父级重取计数。
  */
-const props = defineProps({ status: { type: String, default: undefined } })
+const props = defineProps({
+  status: { type: String, default: undefined },
+  /** ECR 入口是否启用（requestEnabled=false 时隐藏「来源变更请求」字段，二合一模式） */
+  requestEnabled: { type: Boolean, default: true },
+})
 const emit = defineEmits(['update:status', 'changed'])
 
 const filters = reactive({ status: props.status || undefined, keyword: '' })
@@ -1305,6 +1317,12 @@ const lockedFields = computed(() => {
     return value !== undefined && value !== null && String(value).trim() !== ''
   })
 })
+
+/**
+ * ECR 功能关闭（requestEnabled=false，二合一模式）时整体隐藏的字段：
+ * 「来源变更请求」不再渲染 —— 变更只从 ECN 一张单发起，留着会让人去翻已关闭的入口。
+ */
+const hiddenFormFields = computed(() => (props.requestEnabled ? [] : ['requestOid']))
 
 /** 快速换来源请求时，旧响应不能盖掉新选的（每次请求发号，回来时对不上就丢弃） */
 let prefillToken = 0

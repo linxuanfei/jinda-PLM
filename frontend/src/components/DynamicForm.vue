@@ -133,6 +133,13 @@ const props = defineProps({
    * 在这里只读 —— 判定只在 ECR 上做一次。
    */
   readonlyFields: { type: Array, default: () => [] },
+  /**
+   * 需要整体隐藏的字段名（不在表单渲染，也不参与校验回填）。
+   *
+   * <p>用于「ECR 功能关闭（requestEnabled=false）」时把变更通告表单里的
+   * 「来源变更请求」字段藏起来 —— 合并模式下不再从 ECR 派生，留着只会让人去翻已关闭的入口。
+   */
+  hiddenFields: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['update:modelValue', 'table-action', 'object-options'])
@@ -376,21 +383,23 @@ function isFieldVisible(field, data) {
   return true
 }
 
-function filterFields(list, data) {
+function filterFields(list, data, hidden) {
   if (!Array.isArray(list)) return []
+  const hiddenSet = Array.isArray(hidden) ? hidden : []
   return list
     .map(f => {
       const isRow = f?.type === 'layout-row' || f?.uiComponent === 'layout-row'
       if (isRow && Array.isArray(f.children)) {
-        return { ...f, children: f.children.filter(c => isFieldVisible(c, data)) }
+        return { ...f, children: f.children.filter(c => isFieldVisible(c, data) && !hiddenSet.includes(c.fieldName)) }
       }
+      if (hiddenSet.includes(f?.fieldName)) return null
       return isFieldVisible(f, data) ? f : null
     })
     .filter(Boolean)
 }
 
-/** 按当前表单值过滤后的布局字段（visibleWhen 生效） */
-const visibleLayoutFields = computed(() => filterFields(layoutData.value?.form?.fields || [], localFormData))
+/** 按当前表单值过滤后的布局字段（visibleWhen 生效；hiddenFields 整体隐藏的字段也不渲染） */
+const visibleLayoutFields = computed(() => filterFields(layoutData.value?.form?.fields || [], localFormData, props.hiddenFields))
 
 /** 条件字段被隐藏时清空其值（避免切换型态后残留旧段值拼进料号） */
 watch(
