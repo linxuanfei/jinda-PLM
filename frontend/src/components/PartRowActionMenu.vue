@@ -757,7 +757,9 @@ async function confirmEdit() {
   try {
     // 津达简化流程（2026-11-30）：界面上没有检出/检入，保存时内部自动「检出 → 保存 → 检入」，
     // 后端锁机制不变；失败则回滚检出，避免对象卡在检出态。
-    if (CHECKOUT_HIDDEN && !props.record.checkedOut) {
+    // 注意：不能因 record.checkedOut 就跳过检出 —— 自锁（上次检入失败）时跳过会导致
+    // 保存后永不检入，锁永久残留；后端对「本人持锁」已幂等放行，无条件尝试即可自愈。
+    if (CHECKOUT_HIDDEN) {
       const co = await api.value.checkout(props.record.oid)
       if (co?.code !== 200) {
         message.error(co?.message || '保存失败：对象正在被其他人修改')
