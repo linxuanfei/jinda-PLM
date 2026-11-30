@@ -527,7 +527,7 @@ const historyColumns = [
   { title: '小版本', dataIndex: 'iteration', key: 'iteration', width: 80 },
   { title: '生命周期状态', key: 'status', width: 120 },
   { title: '最新', key: 'latest', width: 70 },
-  { title: '检出状态', key: 'checkout', width: 140 },
+  ...(showCheckout ? [{ title: '检出状态', key: 'checkout', width: 140 }] : []),
   { title: '创建人', dataIndex: 'creator', key: 'creator', width: 100 },
   { title: '创建时间', key: 'createdAt', width: 170 },
 ]

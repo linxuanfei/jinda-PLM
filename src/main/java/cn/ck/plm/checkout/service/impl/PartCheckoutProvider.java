@@ -107,6 +107,12 @@ public class PartCheckoutProvider implements CheckoutProvider {
             throw new IllegalArgumentException("部件没有可用版本: " + entityOid);
         }
         if (currentIter.isCheckedOut()) {
+            // 2026-11-30（审查问题 2）：本人重复检出幂等放行 —— 锁在本人手里时前端
+            // 保存前的自动检出会走这里；若不幂等，检入失败后对象会被永久锁死（无入口释放）。
+            if (user != null && user.equals(currentIter.getCheckedOutBy())) {
+                log.info("重复检出（本人已持有锁），幂等放行: 部件 oid={}, user={}", entityOid, user);
+                return;
+            }
             throw new IllegalStateException(
                 "部件已被 " + currentIter.getCheckedOutBy() + " 检出，检出注释: " +
                 (currentIter.getCheckedOutComment() != null ? currentIter.getCheckedOutComment() : "无")

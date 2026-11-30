@@ -364,8 +364,8 @@
                     <div v-else class="pl-cad-thumb-empty">
                       <PictureOutlined />
                     </div>
-                    <!-- 检出 = 独占编辑锁：角标挂在缩略图上，扫列表时一眼就知道这份现在动不了 -->
-                    <a-tooltip v-if="record.checkedOut" placement="bottom">
+                    <!-- 检出 = 独占编辑锁：角标挂在缩略图上（简化模式不显示） -->
+                    <a-tooltip v-if="showCheckout && record.checkedOut" placement="bottom">
                       <template #title>
                         <div>已检出: {{ record.checkedOutBy || '-' }}</div>
                         <div v-if="record.checkedOutComment">注释: {{ record.checkedOutComment }}</div>
@@ -1529,6 +1529,10 @@ import { registerDynamicStages } from '@/utils/stageDefs'
 import { isDecisionGate } from '@/utils/gateDefs'
 import { showCheckout, CHECKOUT_HIDDEN } from '@/utils/simplify'
 
+/** 简化模式（CHECKOUT_HIDDEN）下把检出相关列整列去掉：列表里不再出现「已检入/已检出」 */
+const withoutCheckoutCols = (cols) =>
+  showCheckout ? cols : cols.filter(c => !['checkout', 'checkout_status'].includes(c.key))
+
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
@@ -1634,7 +1638,7 @@ function canUpgradeToGenPart(record) {
   return !record.fromResourceLibrary
 }
 
-const bomMaterialColumns = [
+const bomMaterialColumns = withoutCheckoutCols([
   { title: '', dataIndex: 'checkedOut', key: 'checkout_status', width: 32, align: 'center' },
   // 缩略图放最前（与「产品数模」同口径）：扫列表先认形状，再看编码/版本
   { title: '缩略图', key: 'thumb', width: 64 },
@@ -1648,7 +1652,7 @@ const bomMaterialColumns = [
   { title: '生命周期', key: 'status', width: 90 },
   { title: '检出', key: 'checkout', width: 80 },
   { title: '操作', key: 'action', width: 88, fixed: 'right' },
-]
+])
 
 /** 用量：整数原样、小数最多两位 —— 用量是 DOUBLE，直接渲染会冒出 1.2000000000000002 */
 function formatQuantity(value) {
@@ -1671,7 +1675,7 @@ const cadViewerAvailable = ref(false)
 /** 正在提交转换的源文件 oid —— 按钮 loading 兼防重复点击 */
 const cadSubmitting = ref('')
 
-const cadModelColumns = [
+const cadModelColumns = withoutCheckoutCols([
   // 缩略图放最前：用户扫列表时先认形状，再看编码/版本 —— 和文件管理器一个道理
   { title: '缩略图', key: 'thumb', width: 72 },
   { title: '工程数据', key: 'doc', width: 240, ellipsis: true },
@@ -1683,7 +1687,7 @@ const cadModelColumns = [
   { title: '轻量化状态', key: 'status', width: 130 },
   { title: '模型信息', key: 'model', width: 150 },
   { title: '操作', key: 'action', width: 150 },
-]
+])
 
 const loadCadModels = async (force = false, silent = false) => {
   const containerOid = line.value?.oid
@@ -2588,14 +2592,28 @@ async function performSave() {
       ? await updatePart(editEntityOid.value, payload)
       : await updateDocument(editEntityOid.value, payload)
     if (res.code === 200) return true
+    // 2026-11-30（审查问题 1）：保存失败必须把内部自动检出还回去 —— 否则对象被自己
+    // 永久锁住（界面已无检出入口，下次保存检出 409 被吞，再也释放不了）
+    await undoAutoCheckout()
     // P2-2（2026-11-28）：拦截器已弹过，不再重复弹
     return false
   } catch (e) {
+    await undoAutoCheckout()
     message.error(e?.response?.data?.message || '保存失败')
     return false
   } finally {
     editModalSaving.value = false
   }
+}
+
+/** 简化模式内部自动检出后的回滚：保存失败时把锁还回去（失败不掩盖主错误） */
+async function undoAutoCheckout() {
+  if (!CHECKOUT_HIDDEN || !editAutoCheckedOut) return
+  const isPart = editEntityType.value === 'PART'
+  try {
+    isPart ? await undoCheckoutPartApi(editEntityOid.value) : await undoCheckoutApi(editEntityOid.value)
+  } catch { /* 回滚失败不掩盖主错误 */ }
+  editAutoCheckedOut = false
 }
 
 async function confirmEdit() {
@@ -2941,7 +2959,7 @@ const documents = ref([])
 const docLoading = ref(false)
 
 /** DataTable 列定义 */
-const docColumns = [
+const docColumns = withoutCheckoutCols([
   { title: '', dataIndex: 'checkedOut', key: 'checkout_status', width: 36, align: 'center' },
   { title: '编码', dataIndex: 'code', key: 'code', width: 140 },
   { title: '名称', dataIndex: 'name', key: 'name', ellipsis: true, width: 180 },
@@ -2950,10 +2968,10 @@ const docColumns = [
   { title: '生命周期状态', key: 'status', width: 100 },
   { title: '检出状态', key: 'checkout', width: 100 },
   { title: '操作', key: 'action', width: 110, fixed: 'right' }
-]
+])
 
 /** 继承资料专用列（只读，操作仅查看） */
-const inheritedDocColumns = [
+const inheritedDocColumns = withoutCheckoutCols([
   { title: '', dataIndex: 'checkedOut', key: 'checkout_status', width: 36, align: 'center' },
   { title: '编码', dataIndex: 'code', key: 'code', width: 140 },
   { title: '名称', dataIndex: 'name', key: 'name', ellipsis: true, width: 180 },
@@ -2962,14 +2980,14 @@ const inheritedDocColumns = [
   { title: '生命周期状态', key: 'status', width: 100 },
   { title: '检出状态', key: 'checkout', width: 100 },
   { title: '操作', key: 'action', width: 110 }
-]
+])
 
 // ==================== 零组件（Part）列表 ====================
 const parts = ref([])
 const partLoading = ref(false)
 
 /** 零组件 + 文档合并列定义（紧凑列宽+操作列固定右侧，避免横向滚动条） */
-const mixedColumns = [
+const mixedColumns = withoutCheckoutCols([
   { title: '', dataIndex: 'checkedOut', key: 'checkout_status', width: 32, align: 'center' },
   { title: '编码', dataIndex: 'code', key: 'code', width: 110 },
   { title: '名称', dataIndex: 'name', key: 'name', ellipsis: true, width: 150 },
@@ -2979,7 +2997,7 @@ const mixedColumns = [
   { title: '生命周期', key: 'status', width: 90 },
   { title: '检出', key: 'checkout', width: 80 },
   { title: '操作', key: 'action', width: 88, fixed: 'right' }
-]
+])
 
 // ==================== 业务对象过滤（文件夹内容按业务对象类型过滤） ====================
 
@@ -3979,7 +3997,7 @@ function checkinRecord(record) {
 const historyModalVisible = ref(false)
 const historyLoading = ref(false)
 const historyTitle = ref('')
-const historyColumns = [
+const historyColumns = withoutCheckoutCols([
   { title: '版本', dataIndex: 'displayVersion', key: 'displayVersion', width: 100 },
   { title: '大版本', dataIndex: 'revision', key: 'revision', width: 80 },
   { title: '小版本', dataIndex: 'iteration', key: 'iteration', width: 80 },
@@ -3988,7 +4006,7 @@ const historyColumns = [
   { title: '检出状态', key: 'checkout', width: 100 },
   { title: '创建人', dataIndex: 'creator', key: 'creator', width: 100 },
   { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', width: 170 },
-]
+])
 const historyData = ref([])
 
 // 版本勾选对比
@@ -4026,8 +4044,10 @@ function buildCompareFields(record, clsInfo) {
     { field: '大版本', val: record.revision || '' },
     { field: '小版本', val: record.iteration != null ? String(record.iteration) : '' },
     { field: '生命周期状态', val: statusText(record) },
-    { field: '检出状态', val: record.checkedOut ? `已检出(${record.checkedOutBy || ''})` : '已检入' },
-    { field: '检出注释', val: record.checkedOutComment || '' },
+    ...(showCheckout ? [
+      { field: '检出状态', val: record.checkedOut ? `已检出(${record.checkedOutBy || ''})` : '已检入' },
+      { field: '检出注释', val: record.checkedOutComment || '' },
+    ] : []),
     { field: '单位', val: record.unit || '' },
     { field: '来源', val: record.source || '' },
     { field: '分类', val: clsInfo?.name || '' },

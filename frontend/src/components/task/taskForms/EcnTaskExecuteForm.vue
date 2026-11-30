@@ -103,7 +103,7 @@
           <div class="ete-perm-title">第 2 步：针对变更后的对象进行修改</div>
           <div class="ete-perm-desc">
             打开「变更前 → 变更后」列里的<b>新版本</b>对象（如 {{ versionHint }}），
-            按本次变更要求修改数据 / 数模：检出 → 修改 → 检入；
+            按本次变更要求修改数据 / 数模并保存；
             本任务的对象都改完，再点「完成变更内容」。
             <span v-if="!allPermitted" class="ete-step2-wait">（先完成第 1 步）</span>
           </div>

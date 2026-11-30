@@ -106,7 +106,7 @@
               </a-tag>
             </template>
             <template v-else-if="column.key === 'checkout'">
-              <a-tag v-if="false" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
+              <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
               <a-tag v-else color="green" size="small">已检入</a-tag>
             </template>
             <template v-else-if="column.key === 'action'">
@@ -190,6 +190,7 @@ import { message, Empty } from 'ant-design-vue'
 import { FolderOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import DataTable from '@/components/DataTable.vue'
 import DynamicForm from '@/components/DynamicForm.vue'
+import { showCheckout } from '@/utils/simplify'
 import PartRowActionMenu from '@/components/PartRowActionMenu.vue'
 import FolderTreeNode from '@/views/product/FolderTreeNode.vue'
 import DocumentViewer from '@/views/product/DocumentViewer.vue'
@@ -240,6 +241,7 @@ async function openDocDetail(record) {
 }
 
 const itemColumns = [
+  ...(showCheckout ? [{ title: '检出', key: 'checkout', width: 110 }] : []),
   { title: '类型', key: 'typeDefinitionCode', width: 70, align: 'center' },
   { title: '编码', key: 'number', width: 170 },
   { title: '名称', dataIndex: 'name', key: 'name', ellipsis: true },

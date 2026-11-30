@@ -173,6 +173,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { message, Empty } from 'ant-design-vue'
 import { FolderOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import { showCheckout } from '@/utils/simplify'
 import DataTable from '@/components/DataTable.vue'
 import DynamicForm from '@/components/DynamicForm.vue'
 import FolderTreeNode from '@/views/product/FolderTreeNode.vue'
@@ -204,7 +205,7 @@ const itemColumns = [
   { title: '主文档', key: 'file', width: 220, ellipsis: true },
   { title: '版本', key: 'displayVersion', width: 70, align: 'center' },
   { title: '生命周期', key: 'status', width: 100 },
-  { title: '检出', key: 'checkout', width: 130 },
+  ...(showCheckout ? [{ title: '检出', key: 'checkout', width: 130 }] : []),
   { title: '创建时间', key: 'createdAt', width: 150 },
   { title: '操作', key: 'action', width: 120, align: 'center' }
 ]

@@ -133,7 +133,7 @@
               </a-tag>
             </template>
             <template v-else-if="column.key === 'checkout'">
-              <a-tag v-if="false" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
+              <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
               <a-tag v-else color="green" size="small">已检入</a-tag>
             </template>
             <template v-else-if="column.key === 'category'">
@@ -207,6 +207,7 @@ import { message, Empty } from 'ant-design-vue'
 import { FolderOutlined, PlusOutlined, ApartmentOutlined, LockOutlined, CaretDownOutlined } from '@ant-design/icons-vue'
 import DataTable from '@/components/DataTable.vue'
 import DynamicForm from '@/components/DynamicForm.vue'
+import { showCheckout } from '@/utils/simplify'
 import PartRowActionMenu from '@/components/PartRowActionMenu.vue'
 import {
   getLibraryCategoryTree, getElectronicComponents,
@@ -425,7 +426,8 @@ const categorySelectData = computed(() => {
 
 // ==================== 清单（ELECTRONIC 软类型的 Part） ====================
 const componentColumns = [
-  // 简化流程（2026-11-30）：不展示检出状态列
+  // 简化流程（2026-11-30）：CHECKOUT_HIDDEN=true 时不展示检出列；开关改回 false 即恢复
+  ...(showCheckout ? [{ title: '检出', key: 'checkout', width: 130 }] : []),
   { title: '编码', key: 'number', width: 170 },
   { title: '名称', dataIndex: 'name', key: 'name', ellipsis: true },
   { title: '版本', key: 'displayVersion', width: 70, align: 'center' },

@@ -16,7 +16,7 @@
             <em v-if="overdueCount" class="welcome-stat-overdue">逾期 {{ overdueCount }}</em>
           </span>
         </div>
-        <div class="welcome-stat" title="查看我的检出" @click="scrollToCheckouts">
+        <div v-if="showCheckout" class="welcome-stat" title="查看我的检出" @click="scrollToCheckouts">
           <span class="welcome-stat-value welcome-stat-value-checkout">{{ checkoutCount }}</span>
           <span class="welcome-stat-label">我的检出</span>
         </div>
@@ -33,7 +33,7 @@
         <!-- 我的待办：左栏第一张 —— 要"我"动手的事排最前 -->
         <MyTodoTasks :limit="5" />
 
-        <a-card id="my-checkouts" size="small" class="section-card">
+        <a-card v-if="showCheckout" id="my-checkouts" size="small" class="section-card">
           <template #title>
             <LockOutlined style="color:#fa8c16;margin-right:4px" />我的检出
             <a-tag v-if="myCheckouts.length > 0" color="orange" size="small" style="margin-left:8px">{{ myCheckouts.length }}</a-tag>
@@ -143,6 +143,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { showCheckout } from '@/utils/simplify'
 import { useUserStore } from '@/stores/user'
 import { message } from 'ant-design-vue'
 import { EyeOutlined, LockOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'

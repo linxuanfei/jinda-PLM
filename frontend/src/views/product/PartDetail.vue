@@ -1616,7 +1616,7 @@
     <a-modal
       v-model:visible="docNewVersionVisible"
       title="上传新版本"
-      ok-text="上传并检入"
+      ok-text="上传"
       cancel-text="取消"
       :confirm-loading="docNewVersionSaving"
       @ok="confirmDocNewVersion"
@@ -1628,7 +1628,7 @@
         <a-tag size="small" style="margin-left: 8px">当前 {{ docNewVersionTarget?._docVersion || '-' }}</a-tag>
       </p>
       <p style="color:#8c8c8c;font-size:12px;margin-bottom:12px">
-        上传新文件后自动「检出 → 保存 → 检入」，小版本 +1（如 A.1 → A.2）；要升大版本（A → B）请用列表里的「修订」。
+        上传新文件后保存为新的小版本（如 A.1 → A.2）；要升大版本（A → B）请用列表里的「修订」。
       </p>
       <CKFileUploader
         v-model:value="docNewVersionFileOid"
