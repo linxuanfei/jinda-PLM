@@ -4243,10 +4243,10 @@ const moveToLibrary = computed(() => {
   const meta = moveProductMeta.value[moveSelectedOwner.value] || {}
   return meta.nodeType === 'RESOURCE_LIBRARY'
 })
-/** 选中的资源库名（提示行用） */
+/** 选中的资源库名（提示行用）—— 根容器不在 moveLibraries 列表里，统一从树的 meta 取名 */
 const moveSelectedLibraryName = computed(() => {
-  const lib = moveLibraries.value.find(l => l.oid === moveSelectedOwner.value)
-  return lib?.name || lib?.code || ''
+  const meta = moveProductMeta.value[moveSelectedOwner.value] || {}
+  return meta.name || ''
 })
 const moveSelectedOwner = ref(undefined)
 const moveStageLoading = ref(false)
