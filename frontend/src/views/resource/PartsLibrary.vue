@@ -126,6 +126,25 @@
         <a-tag color="green" style="margin-bottom: 12px">
           {{ typeName(selectedTypeCode) }} - 创建表单（料号自动生成，只读）
         </a-tag>
+        <!-- 所属产品系列：仅成品类型出现（2026-11-30 用户要求：建料号时一次选好，创建完自动挂上） -->
+        <div v-if="isFinishedType" style="margin: 0 0 14px 0">
+          <div style="color: #8c8c8c">所属产品系列（可选，建议成品建号时就选）</div>
+          <a-tree-select
+            v-model:value="attachSeriesOid"
+            style="width: 100%; margin-top: 4px"
+            :tree-data="productTree"
+            :loading="productTreeLoading"
+            placeholder="不选则先留在企业资源，定稿前在列表行菜单「挂到系列」挂一次"
+            allow-clear
+            show-search
+            tree-node-filter-prop="title"
+            tree-default-expand-all
+            :dropdown-style="{ maxHeight: '320px', overflow: 'auto' }"
+          />
+          <div style="color: #8c8c8c; font-size: 12px; margin-top: 4px">
+            选了系列/型号：创建即自动挂上，系列页「物料清单」立即可见；企业资源这边照样能查到（列表按类型查全库）。
+          </div>
+        </div>
         <DynamicForm
           ref="formRef"
           :key="formKey"
@@ -154,7 +173,7 @@ import { PlusOutlined, InboxOutlined } from '@ant-design/icons-vue'
 import DynamicForm from '@/components/DynamicForm.vue'
 import PartRowActionMenu from '@/components/PartRowActionMenu.vue'
 import {
-  getLibraryParts, createPart, getResourceRoot,
+  getLibraryParts, createPart, getResourceRoot, getProductLineTree, movePart,
   getTypeDefinitionTree, getTypeClassificationLink,
   getClassificationByIdentifier, getTypeNumberRuleLink, getNumberRule,
 } from '@/api'
@@ -338,6 +357,70 @@ const formKey = ref(0)
 const formRef = ref()
 const form = ref({})
 
+// ==================== 所属产品系列（2026-11-30 用户要求：建料号时一次选好，创建完自动挂上） ====================
+/** 只有成品挂系列：线束=线束成品；连接器=成品大类（针座/胶壳/端子）。半成品/外购件/原料随成品 BOM 展开，不挂系列。 */
+const FINISHED_CONNECTOR_CODES = (CONNECTOR_GROUPS.find(g => g.key === 'finished') || { codes: [] }).codes
+const isFinishedType = computed(() => {
+  if (!selectedTypeCode.value) return false
+  return isConnector.value
+    ? FINISHED_CONNECTOR_CODES.includes(selectedTypeCode.value)
+    : selectedTypeCode.value === 'HARNESS_PRODUCT'
+})
+
+const attachSeriesOid = ref(undefined)
+const productTree = ref([])
+const productTreeLoading = ref(false)
+
+/** 产品系列/型号树 → tree-select 数据（nodeType 用于提交 containerType） */
+function toProductTreeOption(nodes) {
+  return (nodes || []).map(n => {
+    const name = n.name || n.oid
+    // 系列名本身通常已带编号（「客户系列-SM1504」），别拼成「SM1504 客户系列-SM1504」
+    const title = n.code && !String(name).includes(n.code) ? `${n.code} ${name}` : name
+    return {
+      value: n.oid,
+      title,
+      nodeType: n.nodeType === 'PRODUCT_MODEL' ? 'PRODUCT_MODEL' : 'PRODUCT_LINE',
+      children: n.children?.length ? toProductTreeOption(n.children) : undefined,
+    }
+  })
+}
+
+function findProductNodeType(tree, oid) {
+  for (const n of tree || []) {
+    if (n.value === oid) return n.nodeType
+    if (n.children?.length) {
+      const hit = findProductNodeType(n.children, oid)
+      if (hit) return hit
+    }
+  }
+  return 'PRODUCT_LINE'
+}
+
+/** 懒加载产品树：只在选了成品类型时拉（树很小，但没必要每次开弹窗都拉） */
+async function ensureProductTree() {
+  if (productTree.value.length || productTreeLoading.value) return
+  productTreeLoading.value = true
+  try {
+    const res = await getProductLineTree()
+    productTree.value = toProductTreeOption(res?.code === 200 ? (res.data || []) : [])
+  } catch {
+    productTree.value = []
+  } finally {
+    productTreeLoading.value = false
+  }
+}
+
+/** 建完料号后挂到所选系列/型号：move 接口缺省会补目标容器首阶段（2f66ef0），阶段视图也能看到 */
+async function attachToSeries(partOid) {
+  if (!partOid || !attachSeriesOid.value) return true
+  const res = await movePart(partOid, {
+    containerOid: attachSeriesOid.value,
+    containerType: findProductNodeType(productTree.value, attachSeriesOid.value),
+  })
+  return res?.code === 200
+}
+
 const formContext = computed(() => ({
   containerType: 'CORP_RESOURCE',
   containerOid: resourceRootOid.value,
@@ -348,6 +431,8 @@ function openCreate() {
   selectedClsOid.value = ''
   selectedRuleCode.value = ''
   selectedRuleName.value = ''
+  // 每次打开都清空上次选的系列，避免顺手把料号挂错系列
+  attachSeriesOid.value = undefined
   if (isConnector.value) {
     // 连接器：大类默认成品，型态留空等选；类型树没到就兜底重拉
     selectedCategory.value = 'finished'
@@ -360,6 +445,8 @@ function openCreate() {
     // 用户点得快时类型树可能还没回来：打开就兜底重拉一次（不再出现空下拉）
     ensureTypes()
   }
+  // 成品类型会用到系列树：先异步预热，选型态时就不等（失败不影响建号）
+  ensureProductTree()
   form.value = {
     name: '',
     typeDefinitionCode: selectedTypeCode.value || '',
@@ -406,12 +493,15 @@ function onTypeChange(code) {
       ruleLoading.value = false
     })
   }
+  // 成品类型才出现「所属产品系列」：选到成品时补拉一次系列树（打开弹窗时预热失败也能补上）
+  if (isFinishedType.value) ensureProductTree()
 }
 
 function resetCreate() {
   selectedTypeCode.value = ''
   selectedTypeOid.value = ''
   selectedClsOid.value = ''
+  attachSeriesOid.value = undefined
   form.value = {}
 }
 
@@ -440,7 +530,25 @@ async function confirmCreate() {
     })
     const res = await createPart(payload)
     if (res?.code === 200) {
-      message.success(`料号创建成功：${res.data?.number || res.data?.name || ''}`)
+      const created = res.data || {}
+      const wantSeries = !!attachSeriesOid.value
+      let attached = false
+      if (wantSeries && created.oid) {
+        try {
+          attached = await attachToSeries(created.oid)
+        } catch {
+          attached = false
+        }
+      }
+      const label = created.number || created.name || ''
+      if (attached) {
+        message.success(`料号创建成功并已挂到所选系列：${label}`)
+      } else if (wantSeries) {
+        // 料号已经建出来了，别因为挂系列失败让用户以为没建成
+        message.warning(`料号已创建：${label}；但挂到系列失败，请在列表行菜单「挂到系列」重试`)
+      } else {
+        message.success(`料号创建成功：${label}`)
+      }
       createVisible.value = false
       resetCreate()
       load()
