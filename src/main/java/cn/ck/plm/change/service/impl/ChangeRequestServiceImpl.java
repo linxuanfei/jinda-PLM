@@ -514,6 +514,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         rows.addAll(objectLookupMapper.searchParts(kw, tenant, scope, size));
         rows.addAll(objectLookupMapper.searchDocuments(kw, tenant, scope, size));
         rows.addAll(objectLookupMapper.searchEngDocuments(kw, tenant, scope, size));
+        // 2026-11-30（P2 残漏）：对象选择器与收集关联同口径 —— 无权者看不到受限文档（模具图纸）候选
+        if (!documentAccessGuard.mayViewRestricted(UserContext.get())) {
+            rows.removeIf(row -> "DOCUMENT".equals(row.get("entityType"))
+                    && documentAccessGuard.isRestrictedType(
+                            documentAccessGuard.docTypeOf(stringOf(row.get("oid")))));
+        }
         return rows;
     }
 

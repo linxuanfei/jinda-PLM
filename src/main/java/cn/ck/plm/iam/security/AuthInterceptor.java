@@ -59,23 +59,35 @@ public class AuthInterceptor implements HandlerInterceptor {
                 || "HEAD".equalsIgnoreCase(request.getMethod()))
                 && (uri.startsWith("/api/ckfiles/") || uri.startsWith("/api/attachments/"));
         if (readOnlyFileAccess) {
+            // 2026-11-30（P1 回归修复）：这类 GET 匿名放行，但若带了合法 token 也要填充
+            // User/Tenant 上下文 —— 否则 /api/attachments/by-owner 的列表守卫拿不到当前用户，
+            // 管理员带 token 访问也会被当成无权者，受限附件行被全滤。
+            fillContextsIfPresent(request);
             return true;
         }
 
-        String authHeader = request.getHeader(HEADER_AUTH);
-        if (authHeader == null || !authHeader.startsWith(PREFIX_BEARER)) {
+        if (!fillContextsIfPresent(request)) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write("{\"code\":401,\"message\":\"未登录或 token 无效\"}");
             return false;
         }
 
+        return true;
+    }
+
+    /**
+     * 若请求带合法 Bearer token，则解析并填充 {@link UserContext}/{@link TenantContext}；
+     * 未带或无效时不动上下文并返回 false（由调用方决定放行还是 401）。
+     */
+    private boolean fillContextsIfPresent(HttpServletRequest request) {
+        String authHeader = request.getHeader(HEADER_AUTH);
+        if (authHeader == null || !authHeader.startsWith(PREFIX_BEARER)) {
+            return false;
+        }
         String token = authHeader.substring(PREFIX_BEARER.length()).trim();
         TokenInfo tokenInfo = tokenStore.validate(token);
         if (tokenInfo == null) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"code\":401,\"message\":\"token 已过期或无效\"}");
             return false;
         }
 
@@ -88,7 +100,6 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         TenantContext.set(tenantOid);
         log.debug("TenantContext 已设置: user={}, tenantOid={}", tokenInfo.getUsername(), tenantOid);
-
         return true;
     }
 

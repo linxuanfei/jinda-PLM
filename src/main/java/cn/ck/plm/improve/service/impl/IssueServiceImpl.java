@@ -10,6 +10,7 @@ import cn.ck.plm.base.mapper.IssueTypeTemplateMapper;
 import cn.ck.plm.base.service.api.CapabilityService;
 import cn.ck.plm.base.util.TenantContext;
 import cn.ck.plm.base.util.UserContext;
+import cn.ck.plm.document.service.DocumentAccessGuard;
 import cn.ck.plm.improve.entity.Issue;
 import cn.ck.plm.improve.entity.IssueActivity;
 import cn.ck.plm.improve.flow.IssueFlow;
@@ -83,6 +84,7 @@ public class IssueServiceImpl implements IssueService {
     private final CapabilityService capabilityService;
     private final IssueObjectLookupMapper objectLookupMapper;
     private final ObjectMapper objectMapper;
+    private final DocumentAccessGuard documentAccessGuard;
 
     public IssueServiceImpl(IssueMapper mapper,
                             IssueActivityMapper activityMapper,
@@ -91,7 +93,8 @@ public class IssueServiceImpl implements IssueService {
                             DeliverableMapper deliverableMapper,
                             CapabilityService capabilityService,
                             IssueObjectLookupMapper objectLookupMapper,
-                            ObjectMapper objectMapper) {
+                            ObjectMapper objectMapper,
+                            DocumentAccessGuard documentAccessGuard) {
         this.mapper = mapper;
         this.activityMapper = activityMapper;
         this.typeMapper = typeMapper;
@@ -100,6 +103,7 @@ public class IssueServiceImpl implements IssueService {
         this.capabilityService = capabilityService;
         this.objectLookupMapper = objectLookupMapper;
         this.objectMapper = objectMapper;
+        this.documentAccessGuard = documentAccessGuard;
     }
 
     private String tenantOid() { return TenantContext.get(); }
@@ -460,6 +464,17 @@ public class IssueServiceImpl implements IssueService {
         }
         if (want == null || "PRODUCT_MODEL".equals(want)) {
             rows.addAll(objectLookupMapper.searchProductModels(kw, size));
+        }
+        // 2026-11-30（P2 同类收口）：问题单的对象选择器与变更单同口径 —— 无权者看不到受限文档候选
+        if (!documentAccessGuard.mayViewRestricted(UserContext.get())) {
+            rows.removeIf(row -> {
+                if (!"DOCUMENT".equals(row.get("entityType"))) {
+                    return false;
+                }
+                Object oid = row.get("oid");
+                return documentAccessGuard.isRestrictedType(
+                        documentAccessGuard.docTypeOf(oid == null ? null : String.valueOf(oid)));
+            });
         }
         return rows;
     }
