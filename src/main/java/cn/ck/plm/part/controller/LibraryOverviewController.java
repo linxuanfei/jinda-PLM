@@ -9,7 +9,9 @@ package cn.ck.plm.part.controller;
 
 import cn.ck.plm.document.entity.Document;
 import cn.ck.plm.document.entity.DocumentIteration;
+import cn.ck.plm.document.service.DocumentAccessGuard;
 import cn.ck.plm.document.service.api.DocumentService;
+import cn.ck.plm.base.util.UserContext;
 import cn.ck.plm.iam.dto.ApiResponse;
 import cn.ck.plm.part.entity.Part;
 import cn.ck.plm.part.entity.PartDescribeLink;
@@ -49,15 +51,19 @@ public class LibraryOverviewController {
     private final PartDescribeLinkService describeLinkService;
     private final DocumentService documentService;
     private final ObjectMapper objectMapper;
+    /** 模具图纸等受限文档的可见性判定（企业页也不能把受限图纸的编号/名字/版本露出去） */
+    private final DocumentAccessGuard documentAccessGuard;
 
     public LibraryOverviewController(PartService partService,
                                      PartDescribeLinkService describeLinkService,
                                      DocumentService documentService,
-                                     ObjectMapper objectMapper) {
+                                     ObjectMapper objectMapper,
+                                     DocumentAccessGuard documentAccessGuard) {
         this.partService = partService;
         this.describeLinkService = describeLinkService;
         this.documentService = documentService;
         this.objectMapper = objectMapper;
+        this.documentAccessGuard = documentAccessGuard;
     }
 
     /**
@@ -119,10 +125,41 @@ public class LibraryOverviewController {
         if (links == null || links.isEmpty()) {
             return;
         }
-        PartDescribeLink link = links.get(0);
+        // 2026-11-30（审查问题 2 + 权限口径）：优先「图纸/规格书」——一个料号常同时挂
+        // 规格书 + 图纸 + DFMEA，取最新挂的那份会把 DFMEA 显示到「图纸版本」列；
+        // 同时受限文档（模具图纸）对无权者完全不露出（编号/名称/版本都不给）。
+        boolean restrictedAllowed = documentAccessGuard.mayViewRestricted(UserContext.get());
+        PartDescribeLink link = null;
+        Document doc = null;
+        for (PartDescribeLink candidate : links) {
+            Document d;
+            try {
+                d = documentService.findByOid(candidate.getDocMasterOid());
+            } catch (Exception ignored) {
+                continue;
+            }
+            if (d == null) {
+                continue;
+            }
+            String typeCode = d.getTypeDefinitionCode();
+            if (documentAccessGuard.isRestrictedType(typeCode) && !restrictedAllowed) {
+                continue;
+            }
+            if (link == null) {
+                link = candidate;   // 回退：第一条可见文档
+                doc = d;
+            }
+            if ("DOC_DRAWING".equals(typeCode) || "DOC_SPEC".equals(typeCode)) {
+                link = candidate;
+                doc = d;
+                break;              // 图纸/规格书优先
+            }
+        }
+        if (link == null || doc == null) {
+            return;
+        }
         row.put("drawingDocOid", link.getDocMasterOid());
         try {
-            Document doc = documentService.findByOid(link.getDocMasterOid());
             if (doc == null) {
                 return;
             }
