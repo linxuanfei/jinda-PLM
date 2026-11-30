@@ -490,7 +490,16 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
 
     @Override
     public List<ChangeRequestAffectedObject> affectedObjects(String oid) {
-        return isBlank(oid) ? List.of() : requestAffectedMapper.selectByRequest(oid, tenantOid());
+        if (isBlank(oid)) {
+            return List.of();
+        }
+        List<ChangeRequestAffectedObject> list = requestAffectedMapper.selectByRequest(oid, tenantOid());
+        // 2026-11-30（P2 家族收口）：无权者打开别人已建的变更单，也不见受限文档（模具图纸）快照行
+        if (!documentAccessGuard.mayViewRestricted(UserContext.get())) {
+            list.removeIf(a -> "DOCUMENT".equals(a.getEntityType())
+                    && documentAccessGuard.isRestrictedType(documentAccessGuard.docTypeOf(a.getEntityOid())));
+        }
+        return list;
     }
 
     /**
