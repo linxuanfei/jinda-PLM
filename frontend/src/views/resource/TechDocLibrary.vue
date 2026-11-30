@@ -138,6 +138,7 @@
         operation-code="create"
         :current-container-oid="ctx.containerOid"
         :current-stage-oid="ctx.stageOid"
+        :stage-options="createStageOptions"
         v-model="form"
       />
     </a-modal>
@@ -182,7 +183,8 @@ import {
   deleteDocument,
   getDocumentDownloadUrl,
   getTechDocContext,
-  getTechDocs
+  getTechDocs,
+  getStages
 } from '@/api'
 
 const aEmptyImage = Empty
@@ -388,18 +390,42 @@ const createModalVisible = ref(false)
 const createSaving = ref(false)
 const dynamicFormRef = ref(null)
 const form = ref({})
+/**
+ * 「所属研发阶段」可选项：知识库容器自带一个阶段（如「技术文档」）。
+ *
+ * <p>2026-11-30 用户反馈：新建弹窗里「所属研发阶段」是必填，但下拉没有任何选项，
+ * 点不进去、建不了文档。根因是这里没把阶段选项传给 DynamicForm（stage-select 只认
+ * stageOptions 这一个来源），而 DOCUMENT 布局把该字段设成了必填。改为从知识库容器
+ * 自己的阶段列表取选项（通常刚好一条），并在打开弹窗时默认选中它。
+ */
+const createStageOptions = ref([])
+
+async function loadCreateStageOptions() {
+  const c = ctx.value
+  if (!c?.containerOid || !c?.stageOid) { createStageOptions.value = []; return }
+  try {
+    const res = await getStages(c.containerOid)
+    const list = res?.code === 200 ? (res.data || []) : []
+    createStageOptions.value = list.map(s => ({ label: s.name || s.code || '默认阶段', value: s.oid }))
+  } catch {
+    createStageOptions.value = []
+  }
+}
 
 function openCreateModal() {
   if (!ctx.value?.containerOid) {
     message.warning('技术文档知识库容器未就绪，请检查后端初始化')
     return
   }
-  // 默认落到左侧当前选中的文件夹（未选中时留空，由用户在表单里选）
+  // 默认落到左侧当前选中的文件夹（未选中时留空，由用户在表单里选）；
+  // 所属研发阶段默认选知识库自己的阶段（必填字段，不能留空——2026-11-30 修复点不了的问题）
   form.value = {
     typeDefinitionCode: 'DOCUMENT',
-    folderOid: selectedFolder.value?.oid || null
+    folderOid: selectedFolder.value?.oid || null,
+    stageOid: ctx.value?.stageOid || null
   }
   createModalVisible.value = true
+  loadCreateStageOptions()
 }
 
 async function confirmCreate() {
@@ -425,7 +451,8 @@ async function confirmCreate() {
     payload.typeDefinitionCode = 'DOCUMENT'
     payload.containerOid = c.containerOid
     payload.containerType = c.containerType || 'CORP_RESOURCE'
-    payload.stageOid = c.stageOid
+    // 阶段：优先用表单里选的（知识库只有一个阶段，默认已选好），回退到库容器阶段
+    payload.stageOid = form.value?.stageOid || c.stageOid
     payload.folderOid = form.value?.folderOid || selectedFolder.value?.oid || null
     payload.name = form.value.name.trim()
 
