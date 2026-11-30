@@ -30,11 +30,12 @@
           <a-menu-item key="rename"><FormOutlined /> 重命名</a-menu-item>
           <a-menu-item v-if="!isEngDoc" key="saveAs"><CopyOutlined /> 另存为</a-menu-item>
           <a-menu-item key="history"><HistoryOutlined /> 查看历史版本</a-menu-item>
-          <a-menu-item v-if="!isCheckedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
-          <a-menu-item v-if="!isCheckedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
-          <a-menu-item v-if="isCheckedOut" key="edit"><EditOutlined /> 编辑</a-menu-item>
-          <a-menu-item v-if="isCheckedOut" key="checkin"><CheckOutlined /> 检入</a-menu-item>
-          <a-menu-item v-if="isCheckedOut" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
+          <a-menu-item v-if="showCheckout && !isCheckedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
+          <a-menu-item v-if="showCheckout && !isCheckedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
+          <!-- 津达简化流程：不暴露检出/检入，编辑直接可用（保存时内部自动检出→保存→检入） -->
+          <a-menu-item v-if="!showCheckout || isCheckedOut" key="edit"><EditOutlined /> 编辑</a-menu-item>
+          <a-menu-item v-if="showCheckout && isCheckedOut" key="checkin"><CheckOutlined /> 检入</a-menu-item>
+          <a-menu-item v-if="showCheckout && isCheckedOut" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
           <a-menu-item v-if="showDownload && record.ckfileOid" key="download"><DownloadOutlined /> 下载主文件</a-menu-item>
           <a-menu-divider />
           <a-menu-item key="move"><SwapOutlined /> {{ moveLabel }}</a-menu-item>
@@ -269,6 +270,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+import { showCheckout, CHECKOUT_HIDDEN } from '@/utils/simplify'
 import { useRouter } from 'vue-router'
 import {
   EyeOutlined, FormOutlined, CopyOutlined, HistoryOutlined, LockOutlined,
@@ -751,7 +753,18 @@ function openEdit() {
 
 async function confirmEdit() {
   saving.value = true
+  let autoCheckedOut = false
   try {
+    // 津达简化流程（2026-11-30）：界面上没有检出/检入，保存时内部自动「检出 → 保存 → 检入」，
+    // 后端锁机制不变；失败则回滚检出，避免对象卡在检出态。
+    if (CHECKOUT_HIDDEN && !props.record.checkedOut) {
+      const co = await api.value.checkout(props.record.oid)
+      if (co?.code !== 200) {
+        message.error(co?.message || '保存失败：对象正在被其他人修改')
+        return
+      }
+      autoCheckedOut = true
+    }
     // 分类 IBA 值必须从顶层剔除、单独放到 clsIbaValues —— 与本组件服务各宿主页面（元器件库创建、
     // 驾驶舱编辑）同口径。否则后端 updatePart 会把它们当成实体 IBA 存进 ck_type_iba_data，
     // 而 ck_cls_iba_data 一条都写不到（2026-10-11 实测：元器件库"操作→编辑"保存的分类参数串表）。
@@ -773,9 +786,24 @@ async function confirmEdit() {
       delete payload.productType
     }
     const res = await api.value.update(props.record.oid, payload)
-    if (res?.code === 200) { editVisible.value = false; done('保存成功') }
-    else message.error(res?.message || '保存失败')
+    if (res?.code === 200) {
+      if (autoCheckedOut) {
+        try {
+          await api.value.checkin(props.record.oid)
+        } catch { /* 检入失败不影响保存结果，锁留待下次保存再释放 */ }
+      }
+      editVisible.value = false
+      done('保存成功')
+    } else {
+      if (autoCheckedOut) {
+        try { await api.value.undoCheckout(props.record.oid) } catch { /* 回滚失败不掩盖主错误 */ }
+      }
+      message.error(res?.message || '保存失败')
+    }
   } catch (e) {
+    if (autoCheckedOut) {
+      try { await api.value.undoCheckout(props.record.oid) } catch { /* 同上 */ }
+    }
     message.error('保存失败: ' + (e?.response?.data?.message || e?.message || '网络错误'))
   } finally {
     saving.value = false

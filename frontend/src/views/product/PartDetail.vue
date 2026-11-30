@@ -20,8 +20,8 @@
             <code class="pd-code">{{ part?.number || '-' }}</code>
             <a-tag color="blue">版本 {{ part?.displayVersion || '-' }}</a-tag>
             <a-tag :color="statusColor(part?.statusCode)">{{ part?.statusName || part?.statusCode || '-' }}</a-tag>
-            <a-tag v-if="part?.checkedOut" color="orange">已检出: {{ part.checkedOutBy }}</a-tag>
-            <a-tag v-else color="green">已检入</a-tag>
+            <a-tag v-if="showCheckout && part?.checkedOut" color="orange">已检出: {{ part.checkedOutBy }}</a-tag>
+            <a-tag v-else-if="showCheckout" color="green">已检入</a-tag>
             <!-- 转至最新版本：仅当当前查看的是历史版本时显示 -->
             <a-button
               v-if="!isLatestVersion && part"
@@ -106,7 +106,7 @@
                 </a-button-group>
               </div>
 
-              <div class="bom-toolbar-group">
+              <div v-if="showCheckout" class="bom-toolbar-group">
                 <span class="bom-group-label">检出/检入</span>
                 <a-button-group>
                   <a-tooltip :title="roTitle('检出选中行')"><a-button size="small" :disabled="!isLatestVersion || !resolveBomTargetPartOid() || bomSelectedCheckedOut" @click="onCheckoutPart"><ExportOutlined /></a-button></a-tooltip>
@@ -276,7 +276,7 @@
                         </template>
                         <span class="bom-tree-cell bom-tree-branch"></span>
                       </span>
-                      <a-tooltip v-if="record.childCheckedOut" :title="`已检出: ${record.childCheckedOutBy || ''}`">
+                      <a-tooltip v-if="showCheckout && record.childCheckedOut" :title="`已检出: ${record.childCheckedOutBy || ''}`">
                         <LockOutlined class="bom-subject-lock" />
                       </a-tooltip>
                       <span v-if="record.isRoot" class="bom-subject-name bom-subject-name-root">
@@ -425,7 +425,7 @@
                   <div class="bom-items-actions">
                     <span class="bom-items-tip">
                       「{{ bomItemsParentName }}」的子件 · 共 {{ bomItemsList.length }} 个
-                      <a-tag v-if="!bomItemsEditable" color="orange" size="small" style="margin-left:6px">未检出 · 只读</a-tag>
+                      <a-tag v-if="showCheckout && !bomItemsEditable" color="orange" size="small" style="margin-left:6px">未检出 · 只读</a-tag>
                       <!-- 改动是否已落到本地数据上一眼可见（此前失焦回弹会让人怀疑"改了没生效"） -->
                       <a-tag v-if="bomItemsDirty" color="blue" size="small" style="margin-left:6px">有未保存修改</a-tag>
                     </span>
@@ -447,7 +447,7 @@
                         <a-tag v-if="bomSelectedRow.childStatus" :color="statusColor(bomSelectedRow.childStatus)" size="small">{{ bomSelectedRow.childStatus }}</a-tag>
                         <span v-else>-</span>
                       </a-descriptions-item>
-                      <a-descriptions-item v-if="bomSelectedRow.childCheckedOut" label="检出">
+                      <a-descriptions-item v-if="showCheckout && bomSelectedRow.childCheckedOut" label="检出">
                         <a-tag color="orange" size="small">已检出: {{ bomSelectedRow.childCheckedOutBy }}</a-tag>
                       </a-descriptions-item>
                       <!-- 子件专属：BOM 行属性 -->
@@ -647,11 +647,11 @@
               <a-descriptions-item label="生命周期">
                 <a-tag :color="statusColor(part?.statusCode)" size="small">{{ part?.statusName || part?.statusCode || '-' }}</a-tag>
               </a-descriptions-item>
-              <a-descriptions-item label="检出状态">
+              <a-descriptions-item v-if="showCheckout" label="检出状态">
                 <a-tag v-if="part?.checkedOut" color="orange" size="small">已检出: {{ part.checkedOutBy }}</a-tag>
                 <a-tag v-else color="green" size="small">已检入</a-tag>
               </a-descriptions-item>
-              <a-descriptions-item label="检出注释">{{ part?.checkedOutComment || '-' }}</a-descriptions-item>
+              <a-descriptions-item v-if="showCheckout" label="检出注释">{{ part?.checkedOutComment || '-' }}</a-descriptions-item>
               <a-descriptions-item label="创建人">{{ part?.creator || '-' }}</a-descriptions-item>
               <a-descriptions-item label="创建时间">{{ fmtTime(part?.createdAt) }}</a-descriptions-item>
               <a-descriptions-item label="更新人">{{ part?.updater || '-' }}</a-descriptions-item>
@@ -699,8 +699,8 @@
                   </a-tag>
                 </template>
                 <template v-else-if="column.key === 'checkedOut'">
-                  <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
-                  <a-tag v-else color="green" size="small">已检入</a-tag>
+                  <a-tag v-if="showCheckout && record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
+                  <span v-else-if="showCheckout" style="color:#8c8c8c">已检入</span>
                 </template>
                 <template v-else-if="column.key === 'view'">
                   <span>{{ record.view?.name || record.view?.code || '-' }}</span>
@@ -1018,7 +1018,7 @@
                   </template>
                   <template v-else-if="column.key === 'version'">
                     <a-tag size="small">{{ record._docVersion || '-' }}</a-tag>
-                    <a-tag v-if="record._docCheckedOut" color="orange" size="small">检出中</a-tag>
+                    <a-tag v-if="showCheckout && record._docCheckedOut" color="orange" size="small">检出中</a-tag>
                   </template>
                   <template v-else-if="column.key === 'docActions'">
                     <a-button type="link" size="small" @click="openDocNewVersionModal(record)">
@@ -1085,7 +1085,7 @@
                   </template>
                   <template v-else-if="column.key === 'version'">
                     <a-tag size="small">{{ record._docVersion || '-' }}</a-tag>
-                    <a-tag v-if="record._docCheckedOut" color="orange" size="small">检出中</a-tag>
+                    <a-tag v-if="showCheckout && record._docCheckedOut" color="orange" size="small">检出中</a-tag>
                   </template>
                   <template v-else-if="column.key === 'docActions'">
                     <a-button type="link" size="small" @click="openDocNewVersionModal(record)">
@@ -1597,12 +1597,6 @@
         </a-table-column>
         <a-table-column title="状态" key="status" :width="100">
           <template #default="{ record }">{{ record._statusName }}</template>
-        </a-table-column>
-        <a-table-column title="检出" key="co" :width="110">
-          <template #default="{ record }">
-            <a-tag v-if="record.checkedOut" color="orange" size="small">检出中</a-tag>
-            <span v-else style="color:#8c8c8c">已检入</span>
-          </template>
         </a-table-column>
         <a-table-column title="创建时间" key="ct" :width="160">
           <template #default="{ record }">{{ fmtTime(record.createdAt) }}</template>
@@ -2133,6 +2127,7 @@ import CadConvertProgress from '@/components/cad/CadConvertProgress.vue'
 const CadViewer = defineAsyncComponent(() => import('@/components/cad/CadViewer.vue'))
 import DocumentViewer from './DocumentViewer.vue'
 import { useCapabilities } from '@/composables/useCapabilities'
+import { showCheckout, CHECKOUT_HIDDEN } from '@/utils/simplify'
 // 变更通告的状态文案 / 色板与「变更控制」页同源，避免两处各写一套映射
 import { CHANGE_NOTICE_STATUS_COLOR, CHANGE_NOTICE_STATUS_LABEL } from '@/utils/changeFlow'
 
@@ -2624,7 +2619,6 @@ const historyColumns = [
   { title: '小版本', dataIndex: 'iteration', key: 'iteration', width: 90 },
   { title: '视图', key: 'view', width: 100 },
   { title: '生命周期状态', key: 'status', width: 140 },
-  { title: '检出状态', key: 'checkedOut', width: 150 },
   { title: '单位', dataIndex: 'unit', key: 'unit', width: 100 },
   { title: '来源', dataIndex: 'source', key: 'source', width: 100 },
   { title: '创建时间', key: 'createdAt', width: 170 },
@@ -3366,6 +3360,8 @@ const bomItemsParentName = computed(() => {
 
 /** 子件清单是否可编辑：父节点必须处于「检出」状态，否则只读 */
 const bomItemsEditable = computed(() => {
+  // 津达简化流程（2026-11-30）：不暴露检出/检入，子件清单直接可改，保存时内部自动加锁
+  if (CHECKOUT_HIDDEN) return true
   const selected = bomSelectedRow.value
   if (selected && !selected.isRoot) {
     return !!selected.childCheckedOut
@@ -3404,6 +3400,20 @@ async function saveBomItems() {
   if (!list.length) { message.warning('暂无子件可保存'); return }
   // 记录当前选中节点 oid，保存刷新后重新定位，避免选中状态指向旧对象
   const selectedOid = bomSelectedRow.value?.oid || null
+  // 津达简化流程：界面上没有检出，保存时内部自动检出目标件，保存完立刻取消检出（不额外生成版本）
+  let bomAutoCheckedOut = false
+  let bomCheckoutTarget = null
+  let bomCheckoutComment = ''
+  if (CHECKOUT_HIDDEN) {
+    bomCheckoutTarget = resolveBomTargetPartOid()
+    const selected = bomSelectedRow.value
+    if (bomCheckoutTarget && !(selected && !selected.isRoot && selected.childCheckedOut) && !(selected?.isRoot && part.value?.checkedOut)) {
+      try {
+        const co = await checkoutPart(bomCheckoutTarget)
+        bomAutoCheckedOut = co?.code === 200
+      } catch { /* 已被他人检出：继续按原逻辑保存，失败时逐行报错 */ }
+    }
+  }
   savingBomItems.value = true
   let success = 0
   /** 未生效的行与原因：逐行攒起来一起提示，避免弹一屏 toast */
@@ -3460,6 +3470,9 @@ async function saveBomItems() {
       }
     }
   } finally {
+    if (bomAutoCheckedOut && bomCheckoutTarget) {
+      try { await undoCheckoutPart(bomCheckoutTarget) } catch { /* 释放锁失败：下次保存会复用该锁 */ }
+    }
     savingBomItems.value = false
   }
 }

@@ -133,7 +133,7 @@
               </a-tag>
             </template>
             <template v-else-if="column.key === 'checkout'">
-              <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
+              <a-tag v-if="false" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
               <a-tag v-else color="green" size="small">已检入</a-tag>
             </template>
             <template v-else-if="column.key === 'category'">
@@ -425,12 +425,12 @@ const categorySelectData = computed(() => {
 
 // ==================== 清单（ELECTRONIC 软类型的 Part） ====================
 const componentColumns = [
-  { title: '', dataIndex: 'checkedOut', key: 'checkout_status', width: 32, align: 'center' },
+  // 简化流程（2026-11-30）：不展示检出状态列
   { title: '编码', key: 'number', width: 170 },
   { title: '名称', dataIndex: 'name', key: 'name', ellipsis: true },
   { title: '版本', key: 'displayVersion', width: 70, align: 'center' },
   { title: '生命周期', key: 'status', width: 90 },
-  { title: '检出', key: 'checkout', width: 110 },
+
   { title: '分类', key: 'category', width: 130 },
   { title: '描述', dataIndex: 'description', key: 'description', ellipsis: true },
   { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', width: 170 },

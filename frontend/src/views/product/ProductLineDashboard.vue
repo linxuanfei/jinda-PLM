@@ -225,7 +225,7 @@
                   <a-tag :color="statusColor(record.statusCode)" size="small">{{ record.statusName || record.statusCode || '-' }}</a-tag>
                 </template>
                 <template v-else-if="column.key === 'checkout'">
-                  <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
+                  <a-tag v-if="showCheckout && record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
                   <a-tag v-else color="green" size="small">已检入</a-tag>
                 </template>
                 <template v-else-if="column.key === 'action'">
@@ -247,11 +247,11 @@
                         <a-menu-item key="saveAs"><CopyOutlined /> 另存为</a-menu-item>
                         <a-menu-item key="history"><HistoryOutlined /> 查看历史版本</a-menu-item>
                         <a-menu-divider />
-                        <a-menu-item v-if="!record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
-                        <a-menu-item v-if="!record.checkedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
-                        <a-menu-item v-if="canUndoCheckout(record)" key="edit"><EditOutlined /> 编辑</a-menu-item>
-                        <a-menu-item v-if="canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
-                        <a-menu-item v-if="canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
+                        <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
+                        <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
+                        <a-menu-item v-if="!showCheckout || canUndoCheckout(record)" key="edit"><EditOutlined /> 编辑</a-menu-item>
+                        <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
+                        <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
                         <a-menu-divider />
                         <a-menu-item key="move"><SwapOutlined /> 移动</a-menu-item>
                         <a-menu-item v-if="!record.checkedOut && record.revisable !== false" key="revise"><BranchesOutlined /> 修订</a-menu-item>
@@ -442,9 +442,9 @@
                         <a-menu-item key="download"><DownloadOutlined /> 下载数模</a-menu-item>
                         <a-menu-item key="downloadAssembly"><GoldOutlined /> 下载装配数模</a-menu-item>
                         <a-menu-divider />
-                        <a-menu-item v-if="!record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
-                        <a-menu-item v-if="canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
-                        <a-menu-item v-if="canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 撤销检出</a-menu-item>
+                        <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
+                        <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
+                        <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 撤销检出</a-menu-item>
                         <a-menu-divider />
                         <a-menu-item v-if="!record.checkedOut" key="lifecycle"><ExperimentOutlined /> 设置生命周期状态</a-menu-item>
                         <a-menu-item v-if="cadViewerAvailable && isConvertibleSource(record) && !record.status" key="convert">
@@ -549,7 +549,7 @@
                             <a-tag :color="statusColor(record.statusCode)" size="small">{{ record.statusName || record.statusCode || '-' }}</a-tag>
                           </template>
                           <template v-else-if="column.key === 'checkout'">
-                            <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
+                            <a-tag v-if="showCheckout && record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
                             <a-tag v-else color="green" size="small">已检入</a-tag>
                           </template>
                           <template v-else-if="column.key === 'action'">
@@ -559,11 +559,11 @@
                                 <a-menu @click="(e) => handleDocAction(e, record)">
                                   <a-menu-item key="view"><EyeOutlined /> 详情</a-menu-item>
                                   <a-menu-item key="rename"><FormOutlined /> 重命名</a-menu-item>
-                                  <a-menu-item v-if="!record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
-                                  <a-menu-item v-if="!record.checkedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
-                                  <a-menu-item v-if="canUndoCheckout(record)" key="edit"><EditOutlined /> 编辑</a-menu-item>
-                                  <a-menu-item v-if="canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
-                                  <a-menu-item v-if="canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
+                                  <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
+                                  <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
+                                  <a-menu-item v-if="!showCheckout || canUndoCheckout(record)" key="edit"><EditOutlined /> 编辑</a-menu-item>
+                                  <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
+                                  <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
                                   <a-menu-divider />
                                   <a-menu-item v-if="record.ckfileOid" key="download"><DownloadOutlined /> 下载主文件</a-menu-item>
                                   <!-- 修订权限由对象当前状态在模板里的 revisable 决定（后端同时兜底拦截） -->
@@ -625,7 +625,7 @@
                             <a-tag :color="statusColor(record.statusCode)" size="small">{{ record.statusName || record.statusCode || '-' }}</a-tag>
                           </template>
                           <template v-else-if="column.key === 'checkout'">
-                            <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
+                            <a-tag v-if="showCheckout && record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
                             <a-tag v-else color="green" size="small">已检入</a-tag>
                           </template>
                           <template v-else-if="column.key === 'action'">
@@ -635,11 +635,11 @@
                                 <a-menu @click="(e) => handleDocAction(e, record)">
                                   <a-menu-item key="view"><EyeOutlined /> 详情</a-menu-item>
                                   <a-menu-item key="rename"><FormOutlined /> 重命名</a-menu-item>
-                                  <a-menu-item v-if="!record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
-                                  <a-menu-item v-if="!record.checkedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
-                                  <a-menu-item v-if="canUndoCheckout(record)" key="edit"><EditOutlined /> 编辑</a-menu-item>
-                                  <a-menu-item v-if="canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
-                                  <a-menu-item v-if="canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
+                                  <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
+                                  <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
+                                  <a-menu-item v-if="!showCheckout || canUndoCheckout(record)" key="edit"><EditOutlined /> 编辑</a-menu-item>
+                                  <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
+                                  <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
                                   <a-menu-item v-if="record.ckfileOid" key="download"><DownloadOutlined /> 下载主文件</a-menu-item>
                                   <a-menu-divider />
                                   <a-menu-item key="move"><SwapOutlined /> 移动</a-menu-item>
@@ -745,7 +745,7 @@
                           <a-tag :color="statusColor(record.statusCode)" size="small">{{ record.statusName || record.statusCode || '-' }}</a-tag>
                         </template>
                         <template v-else-if="column.key === 'checkout'">
-                          <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
+                          <a-tag v-if="showCheckout && record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy }}</a-tag>
                           <a-tag v-else color="green" size="small">已检入</a-tag>
                         </template>
                         <template v-else-if="column.key === 'action'">
@@ -759,11 +759,11 @@
                                 <a-menu-item key="rename"><FormOutlined /> 重命名</a-menu-item>
                                 <a-menu-item v-if="record.entityType === 'PART'" key="saveAs"><CopyOutlined /> 另存为</a-menu-item>
                                 <a-menu-item key="history"><HistoryOutlined /> 查看历史版本</a-menu-item>
-                                <a-menu-item v-if="!record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
-                                <a-menu-item v-if="!record.checkedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
-                                <a-menu-item v-if="canUndoCheckout(record)" key="edit"><EditOutlined /> 编辑</a-menu-item>
-                                <a-menu-item v-if="canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
-                                <a-menu-item v-if="canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
+                                <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkout"><LockOutlined /> 检出</a-menu-item>
+                                <a-menu-item v-if="showCheckout && !record.checkedOut" key="checkoutEdit"><EditOutlined /> 检出并编辑</a-menu-item>
+                                <a-menu-item v-if="!showCheckout || canUndoCheckout(record)" key="edit"><EditOutlined /> 编辑</a-menu-item>
+                                <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="checkin"><CheckOutlined /> 检入</a-menu-item>
+                                <a-menu-item v-if="showCheckout && canUndoCheckout(record)" key="undoCheckout"><RollbackOutlined /> 取消检出</a-menu-item>
                                 <a-menu-item v-if="record.ckfileOid" key="download"><DownloadOutlined /> 下载主文件</a-menu-item>
                                 <a-menu-divider />
                                 <a-menu-item key="move"><SwapOutlined /> 移动</a-menu-item>
@@ -1104,7 +1104,7 @@
             <span v-else style="color:#bfbfbf">-</span>
           </template>
           <template v-else-if="column.key === 'checkout'">
-            <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
+            <a-tag v-if="showCheckout && record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
             <a-tag v-else color="green" size="small">已检入</a-tag>
           </template>
           <template v-else-if="column.key === 'createdAt'">
@@ -1139,7 +1139,8 @@
       <template #footer>
         <a-button @click="editModalVisible = false">取消</a-button>
         <a-button @click="confirmEdit" :loading="editModalSaving">保存</a-button>
-        <a-button type="primary" @click="confirmSaveAndCheckin" :loading="editModalSaving">保存并检入</a-button>
+        <a-button v-if="showCheckout" type="primary" @click="confirmSaveAndCheckin" :loading="editModalSaving">保存并检入</a-button>
+        <a-button v-else type="primary" @click="confirmEdit" :loading="editModalSaving">保存</a-button>
       </template>
     </a-modal>
 
@@ -1526,6 +1527,7 @@ import { useCapabilities } from '@/composables/useCapabilities'
 import { recordOperation } from '@/composables/useActivity'
 import { registerDynamicStages } from '@/utils/stageDefs'
 import { isDecisionGate } from '@/utils/gateDefs'
+import { showCheckout, CHECKOUT_HIDDEN } from '@/utils/simplify'
 
 const route = useRoute()
 const router = useRouter()
@@ -2543,6 +2545,9 @@ function openEditModal(record) {
   editModalVisible.value = true
 }
 
+/** 本次保存是否由简化模式内部自动检出（保存完成后要自动检入，把锁还回去） */
+let editAutoCheckedOut = false
+
 /** 执行保存（不关闭弹窗/不提示/不刷列表，由调用方决定后续行为） */
 async function performSave() {
   if (editFormRef.value) {
@@ -2556,6 +2561,16 @@ async function performSave() {
   editModalSaving.value = true
   try {
     const isPart = editEntityType.value === 'PART'
+    // 津达简化流程（2026-11-30）：界面上没有检出/检入，保存前内部自动检出（已有锁时跳过）
+    editAutoCheckedOut = false
+    if (CHECKOUT_HIDDEN) {
+      try {
+        const co = isPart
+          ? await checkoutPartApi(editEntityOid.value)
+          : await checkoutDocApi(editEntityOid.value)
+        editAutoCheckedOut = co?.code === 200
+      } catch { /* 已在检出中（可能由当前用户持有），继续保存 */ }
+    }
     const formData = editFormRef.value?.getFormData() || editForm.value
     const payload = { ...formData }
     if (editFormRef.value) {
@@ -2586,6 +2601,13 @@ async function performSave() {
 async function confirmEdit() {
   const ok = await performSave()
   if (ok) {
+    // 简化模式：保存成功立刻把内部锁还回去（检入出新的小版本）
+    if (CHECKOUT_HIDDEN && editAutoCheckedOut) {
+      const isPart = editEntityType.value === 'PART'
+      try {
+        isPart ? await checkinPartApi(editEntityOid.value) : await checkinDocApi(editEntityOid.value)
+      } catch { /* 检入失败不影响保存结果 */ }
+    }
     message.success('保存成功')
     editModalVisible.value = false
     // 保存改的是行上的属性（名称 / 版本信息）：物料清单、产品数模各自缓存了一份，

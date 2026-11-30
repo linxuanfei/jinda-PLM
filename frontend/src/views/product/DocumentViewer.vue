@@ -21,7 +21,7 @@
           <span v-if="ckFile?.fileSize">{{ formatSize(ckFile.fileSize) }}</span>
           <span v-else>-</span>
         </a-descriptions-item>
-        <a-descriptions-item label="检出状态">
+        <a-descriptions-item v-if="showCheckout" label="检出状态">
           <a-tag v-if="doc?.checkedOut" color="orange" size="small">已检出: {{ doc.checkedOutBy }}</a-tag>
           <a-tag v-else color="green" size="small">已检入</a-tag>
         </a-descriptions-item>
@@ -277,6 +277,7 @@
 
 <script setup>
 import { ref, computed, watch, onBeforeUnmount, defineAsyncComponent } from 'vue'
+import { showCheckout } from '@/utils/simplify'
 import VueOfficeDocx from '@vue-office/docx'
 import VueOfficeExcel from '@vue-office/excel'
 import VueOfficePptx from '@vue-office/pptx'

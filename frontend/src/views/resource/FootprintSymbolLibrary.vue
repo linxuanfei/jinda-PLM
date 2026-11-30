@@ -106,7 +106,7 @@
               </a-tag>
             </template>
             <template v-else-if="column.key === 'checkout'">
-              <a-tag v-if="record.checkedOut" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
+              <a-tag v-if="false" color="orange" size="small">已检出: {{ record.checkedOutBy || '-' }}</a-tag>
               <a-tag v-else color="green" size="small">已检入</a-tag>
             </template>
             <template v-else-if="column.key === 'action'">
@@ -246,7 +246,7 @@ const itemColumns = [
   { title: '规格', key: 'spec', width: 240, ellipsis: true },
   { title: '版本', key: 'displayVersion', width: 70, align: 'center' },
   { title: '生命周期', key: 'status', width: 90 },
-  { title: '检出', key: 'checkout', width: 110 },
+
   { title: '操作', key: 'action', width: 110, align: 'center' },
 ]
 
