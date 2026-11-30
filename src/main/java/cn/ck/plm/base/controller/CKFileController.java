@@ -12,9 +12,12 @@ import cn.ck.plm.base.service.FileStorageService;
 import cn.ck.plm.base.service.api.CKFileService;
 import cn.ck.plm.base.util.TenantContext;
 import cn.ck.plm.base.util.UserContext;
+import cn.ck.plm.document.service.DocumentAccessGuard;
 import cn.ck.plm.iam.dto.ApiResponse;
 import cn.ck.plm.iam.entity.User;
+import cn.ck.plm.iam.security.TokenStore;
 import cn.ck.plm.iam.service.api.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -41,11 +44,17 @@ public class CKFileController {
     private final CKFileService ckFileService;
     private final FileStorageService fileStorage;
     private final UserService userService;
+    private final TokenStore tokenStore;
+    private final DocumentAccessGuard documentAccessGuard;
 
-    public CKFileController(CKFileService ckFileService, FileStorageService fileStorage, UserService userService) {
+    public CKFileController(CKFileService ckFileService, FileStorageService fileStorage,
+                            UserService userService, TokenStore tokenStore,
+                            DocumentAccessGuard documentAccessGuard) {
         this.ckFileService = ckFileService;
         this.fileStorage = fileStorage;
         this.userService = userService;
+        this.tokenStore = tokenStore;
+        this.documentAccessGuard = documentAccessGuard;
     }
 
     /** 从当前用户获取租户 oid */
@@ -110,7 +119,12 @@ public class CKFileController {
 
     /** 查询文件信息 */
     @GetMapping("/{oid}")
-    public ApiResponse<CKFile> getByOid(@PathVariable String oid) {
+    public ApiResponse<CKFile> getByOid(@PathVariable String oid, HttpServletRequest request) {
+        ResponseEntity<byte[]> blocked = checkRestrictedFile(oid, request);
+        if (blocked != null) {
+            return ApiResponse.fail(blocked.getStatusCode().value(),
+                    blocked.getStatusCode().value() == 403 ? "无权访问该文件" : "未登录或 token 无效");
+        }
         CKFile file = ckFileService.findByOid(oid);
         if (file == null) return ApiResponse.fail(404, "文件记录不存在");
         return ApiResponse.ok(file);
@@ -118,7 +132,9 @@ public class CKFileController {
 
     /** 流式输出文件内容（用于在线预览） */
     @GetMapping("/{oid}/stream")
-    public ResponseEntity<byte[]> streamFile(@PathVariable String oid) {
+    public ResponseEntity<byte[]> streamFile(@PathVariable String oid, HttpServletRequest request) {
+        ResponseEntity<byte[]> blocked = checkRestrictedFile(oid, request);
+        if (blocked != null) return blocked;
         CKFile file = ckFileService.findByOid(oid);
         if (file == null) return ResponseEntity.notFound().build();
 
@@ -136,7 +152,9 @@ public class CKFileController {
 
     /** 下载文件（浏览器触发下载） */
     @GetMapping("/{oid}/download")
-    public ResponseEntity<byte[]> downloadFile(@PathVariable String oid) {
+    public ResponseEntity<byte[]> downloadFile(@PathVariable String oid, HttpServletRequest request) {
+        ResponseEntity<byte[]> blocked = checkRestrictedFile(oid, request);
+        if (blocked != null) return blocked;
         CKFile file = ckFileService.findByOid(oid);
         if (file == null) return ResponseEntity.notFound().build();
 
@@ -150,6 +168,29 @@ public class CKFileController {
         }
 
         return readAndRespond(file, false);
+    }
+
+    /**
+     * 受限文件访问控制（模具图纸等）：文件不属于受限文档返回 null（不限制）；
+     * 受限时必须有有效 token，且持允许角色，否则返回 401 / 403 响应体。
+     */
+    private ResponseEntity<byte[]> checkRestrictedFile(String ckfileOid, HttpServletRequest request) {
+        String ownerType = documentAccessGuard.ownerDocTypeOfFile(ckfileOid);
+        if (ownerType == null || !documentAccessGuard.isRestrictedType(ownerType)) {
+            return null;
+        }
+        String header = request.getHeader("Authorization");
+        String token = null;
+        if (header != null && header.startsWith("Bearer ")) {
+            token = header.substring(7).trim();
+        }
+        if (token == null || token.isEmpty() || tokenStore.validate(token) == null) {
+            return ResponseEntity.status(401).build();
+        }
+        if (!documentAccessGuard.mayViewRestricted(tokenStore.validate(token).getUsername())) {
+            return ResponseEntity.status(403).build();
+        }
+        return null;
     }
 
     private ResponseEntity<byte[]> readAndRespond(CKFile file, boolean inline) {

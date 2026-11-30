@@ -525,10 +525,41 @@ const isText = computed(() => {
   return ['txt', 'html', 'htm', 'css', 'js', 'json', 'xml', 'csv', 'log', 'md'].includes(fileExtension.value.toLowerCase())
 })
 
-const previewUrl = computed(() => {
-  if (!props.doc?.ckfileOid) return ''
-  return `${props.filePreviewBase}/${props.doc.ckfileOid}/stream`
-})
+const previewUrl = ref('')
+const authedBlobUrls = []
+
+/**
+ * 受限文档（模具图纸）的预览/下载必须带 token（后端对这类文件不再匿名放行）。
+ * 普通文档维持直连 URL（img/iframe 带不上 Authorization）。
+ * 受限文档先用 axios 拉成 blob URL，再交给 iframe/img 渲染。
+ */
+function isRestrictedDoc() {
+  return props.doc?.typeDefinitionCode === 'DOC_MOLD_DRAWING'
+}
+
+async function loadPreviewUrl() {
+  if (!props.doc?.ckfileOid) { previewUrl.value = ''; return }
+  if (!isRestrictedDoc()) {
+    previewUrl.value = `${props.filePreviewBase}/${props.doc.ckfileOid}/stream`
+    return
+  }
+  try {
+    const resp = await axios.get(`${props.filePreviewBase}/${props.doc.ckfileOid}/stream`, {
+      responseType: 'blob',
+      headers: { Authorization: 'Bearer ' + (localStorage.getItem('token') || '') },
+      skipErrorToast: true,
+    })
+    const url = URL.createObjectURL(resp.data)
+    authedBlobUrls.push(url)
+    previewUrl.value = url
+  } catch (e) {
+    previewUrl.value = ''
+    fileError.value = e?.response?.status === 403 ? '无权查看该文档（模具图纸仅模具相关人员可见）' : '预览加载失败'
+    contentLoading.value = false
+  }
+}
+
+watch(() => props.doc, () => { loadPreviewUrl() }, { immediate: true })
 
 // ==================== CAD 三维预览 ====================
 
@@ -795,6 +826,25 @@ function formatSize(bytes) {
 }
 
 function downloadFile() {
+  if (!props.doc?.ckfileOid) return
+  if (isRestrictedDoc()) {
+    // 受限文档：带 token 拉取后触发浏览器下载
+    axios.get(`${props.filePreviewBase}/${props.doc.ckfileOid}/download`, {
+      responseType: 'blob',
+      headers: { Authorization: 'Bearer ' + (localStorage.getItem('token') || '') },
+      skipErrorToast: true,
+    }).then(resp => {
+      const url = URL.createObjectURL(resp.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = props.doc?.code || props.doc?.name || 'file'
+      a.click()
+      URL.revokeObjectURL(url)
+    }).catch(e => {
+      fileError.value = e?.response?.status === 403 ? '无权下载该文档（模具图纸仅模具相关人员可见）' : '下载失败'
+    })
+    return
+  }
   if (previewUrl.value) window.open(previewUrl.value, '_blank')
 }
 
@@ -804,6 +854,8 @@ function close() {
 }
 
 onBeforeUnmount(() => {
+  authedBlobUrls.forEach(u => { try { URL.revokeObjectURL(u) } catch (e) { /* ignore */ } })
+
   if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null }
   if (officeTimeoutId) { clearTimeout(officeTimeoutId); officeTimeoutId = null }
   stopCadPolling()

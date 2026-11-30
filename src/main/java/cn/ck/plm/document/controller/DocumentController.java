@@ -12,7 +12,9 @@ import cn.ck.plm.cls.service.impl.ClsIbaDataSupport;
 import cn.ck.plm.document.dto.DocumentVO;
 import cn.ck.plm.document.entity.Document;
 import cn.ck.plm.document.entity.DocumentIteration;
+import cn.ck.plm.document.service.DocumentAccessGuard;
 import cn.ck.plm.document.service.api.DocumentService;
+import cn.ck.plm.base.util.UserContext;
 import cn.ck.plm.iam.dto.ApiResponse;
 import cn.ck.plm.softtype.dto.SoftTypeInstanceResult;
 import cn.ck.plm.softtype.service.api.IBADataService;
@@ -22,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -41,13 +44,15 @@ public class DocumentController {
     private final ClsIbaDataSupport clsIbaDataSupport;
     private final ObjectMapper objectMapper;
     private final SoftTypeInstanceService softTypeInstanceService;
+    private final DocumentAccessGuard documentAccessGuard;
 
     public DocumentController(DocumentService documentService, IBADataService ibaDataService,
                               ClsIbaDataService clsIbaDataService,
                               IbaDataSupport ibaDataSupport,
                               ClsIbaDataSupport clsIbaDataSupport,
                               ObjectMapper objectMapper,
-                              SoftTypeInstanceService softTypeInstanceService) {
+                              SoftTypeInstanceService softTypeInstanceService,
+                              DocumentAccessGuard documentAccessGuard) {
         this.documentService = documentService;
         this.ibaDataService = ibaDataService;
         this.clsIbaDataService = clsIbaDataService;
@@ -55,6 +60,21 @@ public class DocumentController {
         this.clsIbaDataSupport = clsIbaDataSupport;
         this.objectMapper = objectMapper;
         this.softTypeInstanceService = softTypeInstanceService;
+        this.documentAccessGuard = documentAccessGuard;
+    }
+
+    /** 当前用户是否可看受限文档（模具图纸）—— 列表与详情共用的口径 */
+    private boolean mayViewRestricted() {
+        return documentAccessGuard.mayViewRestricted(UserContext.get());
+    }
+
+    /** 列表过滤：无权者看不到受限文档行（不是"看到点不进去"，而是根本不出现） */
+    private List<Document> filterRestricted(List<Document> docs) {
+        if (docs == null || docs.isEmpty() || mayViewRestricted()) {
+            return docs;
+        }
+        docs.removeIf(d -> d != null && documentAccessGuard.isRestrictedType(d.getTypeDefinitionCode()));
+        return docs;
     }
 
     /**
@@ -179,6 +199,11 @@ public class DocumentController {
      */
     @GetMapping("/{oid}")
     public ApiResponse<Map<String, Object>> getByOid(@PathVariable String oid) {
+        Document master = documentService.findByOid(oid);
+        if (master != null && documentAccessGuard.isRestrictedType(master.getTypeDefinitionCode())
+                && !mayViewRestricted()) {
+            return ApiResponse.fail(403, "无权访问该文档");
+        }
         Object entity = softTypeInstanceService.getForHost(IBA_ENTITY_TYPE, oid, null);
         if (entity == null) {
             return ApiResponse.fail(404, "文档不存在: " + oid);
@@ -205,7 +230,7 @@ public class DocumentController {
             } else {
                 return ApiResponse.fail(400, "请提供 containerOid 或 folderOid 参数");
             }
-            return ApiResponse.ok(docs);
+            return ApiResponse.ok(filterRestricted(docs));
         } catch (Exception e) {
             return ApiResponse.fail(500, "查询文档失败: " + e.getMessage());
         }
@@ -216,6 +241,15 @@ public class DocumentController {
     public ApiResponse<List<DocumentVO>> listFolderDetails(@RequestParam String folderOid) {
         try {
             List<DocumentVO> vos = documentService.findVOsByFolder(folderOid);
+            if (vos != null && !vos.isEmpty() && !mayViewRestricted()) {
+                Iterator<DocumentVO> it = vos.iterator();
+                while (it.hasNext()) {
+                    DocumentVO vo = it.next();
+                    if (vo != null && documentAccessGuard.isRestrictedType(vo.getTypeDefinitionCode())) {
+                        it.remove();
+                    }
+                }
+            }
             return ApiResponse.ok(vos);
         } catch (Exception e) {
             return ApiResponse.fail(500, "查询文档详情失败: " + e.getMessage());
@@ -227,6 +261,10 @@ public class DocumentController {
     public ApiResponse<List<Map<String, Object>>> iterations(@PathVariable String oid) {
         List<DocumentIteration> iterations = documentService.findIterationsByMaster(oid);
         Document master = documentService.findByOid(oid);
+        if (master != null && documentAccessGuard.isRestrictedType(master.getTypeDefinitionCode())
+                && !mayViewRestricted()) {
+            return ApiResponse.fail(403, "无权访问该文档");
+        }
         String clsOid = master != null ? master.getClsOid() : null;
         Map<String, Object> entityIba = ibaDataService.getValues(IBA_ENTITY_TYPE, oid);
 

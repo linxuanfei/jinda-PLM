@@ -4178,8 +4178,26 @@ function downloadDocument(doc) {
     message.warning('该文档没有主文件可供下载')
     return
   }
-  // 直接用后端链接，Content-Disposition: attachment 决定文件名
-  window.open(getDocumentDownloadUrl(doc.ckfileOid), '_blank')
+  const url = getDocumentDownloadUrl(doc.ckfileOid)
+  if (doc.typeDefinitionCode === 'DOC_MOLD_DRAWING') {
+    // 受限文档（模具图纸）：window.open 带不上 token，改为带 Authorization 拉取后触发下载
+    fetch(url, { headers: { Authorization: 'Bearer ' + (localStorage.getItem('token') || '') } })
+      .then(r => {
+        if (!r.ok) throw new Error(r.status === 403 ? '无权下载该文档（模具图纸仅模具相关人员可见）' : '下载失败(' + r.status + ')')
+        return r.blob()
+      })
+      .then(blob => {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = doc.code || doc.name || 'file'
+        a.click()
+        URL.revokeObjectURL(a.href)
+      })
+      .catch(e => message.error(e.message))
+    return
+  }
+  // 普通文档直接用后端链接，Content-Disposition: attachment 决定文件名
+  window.open(url, '_blank')
 }
 
 /** 取消检出文档 */
