@@ -45,6 +45,15 @@
           <a-button v-if="isPurchasedType" type="primary" ghost @click="introVisible = true">
             <ShoppingOutlined /> 引入认定
           </a-button>
+          <!-- 定稿发布：2026-11-30 简化流程——草稿料号一步发布（STANDARD 模板已加 DRAFT→PUBLISHED） -->
+          <a-button
+            v-if="part?.statusCode === 'DRAFT'"
+            type="primary"
+            :loading="finalizing"
+            @click="onFinalize"
+          >
+            <CheckOutlined /> 定稿发布
+          </a-button>
           <a-button @click="codesOpen = true">
             <QrcodeOutlined /> 标签码
           </a-button>
@@ -947,6 +956,19 @@
 
         <!-- ========== 4. 关联文档（说明 DESCRIPTION / 参考 REFERENCE） ========== -->
         <a-tab-pane key="relatedDocs" tab="关联文档">
+          <!-- 上传新文档：2026-11-30 简化流程——直接在料号页上传 PDF，自动挂为本料号说明文档。
+               客户改图就再传一次，文档自动升版（A.1→A.2）；大改点文档「修订」升 A→B -->
+          <div class="tab-stats-bar" style="margin-bottom: 4px">
+            <div class="tab-stat-item">
+              <UploadOutlined class="tab-stat-icon" />
+              <span class="tab-stat-label">图纸/规格书直接在这里传，自动挂到本料号</span>
+            </div>
+            <div class="tab-stat-actions">
+              <a-button size="small" type="primary" @click="openUploadDocModal">
+                <UploadOutlined /> 上传新文档
+              </a-button>
+            </div>
+          </div>
           <a-tabs v-model:activeKey="docTab" size="small">
             <!-- 说明文档 -->
             <a-tab-pane key="desc" tab="说明">
@@ -1488,6 +1510,38 @@
       </a-table>
     </a-modal>
 
+    <!-- 上传新文档弹窗（2026-11-30 简化流程：上传 PDF 并自动挂为本料号说明文档） -->
+    <a-modal
+      v-model:visible="uploadDocVisible"
+      title="上传新文档（自动挂到本料号）"
+      ok-text="上传并挂载"
+      cancel-text="取消"
+      :confirm-loading="uploadDocSaving"
+      @ok="confirmUploadDoc"
+      @cancel="uploadDocVisible = false"
+      width="600px"
+    >
+      <a-alert
+        v-if="uploadDocIsTechLib"
+        type="info"
+        show-icon
+        message="料号还没挂到产品系列：文档先存进「技术文档知识库」，挂到料号不受影响；挂系列后如需进「研发资料」，可在系列页再传一版。"
+        style="margin-bottom: 12px"
+      />
+      <DynamicForm
+        ref="uploadDocFormRef"
+        :key="uploadDocFormKey"
+        entity-code="DOCUMENT"
+        operation-code="create"
+        fallback-entity-code="DOCUMENT"
+        :context="{ containerType: uploadDocCtx.containerType, containerOid: uploadDocCtx.containerOid }"
+        :stage-options="uploadDocStageOptions"
+        :current-container-oid="uploadDocCtx.containerOid"
+        :current-stage-oid="uploadDocCtx.stageOid"
+        v-model="uploadDocForm"
+      />
+    </a-modal>
+
     <!-- 添加关联文档弹窗（参考 REFERENCE / 说明 DESCRIPTION）：可搜索选择 Document 对象 -->
     <a-modal
       v-model:visible="addDocModalVisible"
@@ -1942,7 +1996,7 @@ import {
   getEngDocPartLinks, createEngDocPartLink, deleteEngDocPartLink, getEngineeringDocuments,
   getPackageSymbolContext, getPackageSymbols, getFolderTree,
   listChangeNoticesByEntity,
-  getDocuments, getDocument, getFolderDocumentDetails,
+  getDocuments, getDocument, getFolderDocumentDetails, getStages, createSoftTypeInstance, setLifecycleState,
   getProductLine, getProductModel, getProductLines, getProductModels, getClassificationIBAs,
   getClassification,
   checkoutPart, checkinPart, undoCheckoutPart,
@@ -2834,6 +2888,49 @@ function formatIbaValue(v) {
 function statusColor(code) {
   const map = { DRAFT: 'default', INWORK: 'processing', REVIEW: 'warning', APPROVED: 'success', RELEASED: 'blue', OBSOLETE: 'error' }
   return map[code] || 'default'
+}
+
+/** 定稿发布（2026-11-30 简化流程）：草稿料号一键发布。
+ *  STANDARD 模板保留 DRAFT→REVIEWING（ECN「修订后的对象：评审中」节点依赖），
+ *  所以这里分两步：REVIEWING → PUBLISHED，对用户仍是一次点击。 */
+const finalizing = ref(false)
+async function onFinalize() {
+  if (!part.value?.oid) return
+  Modal.confirm({
+    title: '定稿发布',
+    content: `将「${part.value.number || part.value.name}」发布为「已发布」状态（图纸/BOM 视为定稿基线）？`,
+    okText: '定稿发布',
+    cancelText: '取消',
+    onOk: async () => {
+      finalizing.value = true
+      try {
+        const base = {
+          typeDefinitionCode: part.value.typeDefinitionCode || 'PART',
+          mode: 'SPECIFIED',
+        }
+        if (part.value.statusCode !== 'PUBLISHED') {
+          // 草稿 → 评审中 → 已发布（模板迁移不允许 DRAFT 直跳 PUBLISHED，见 upgrade-jinda-simplify-lifecycle.sql）
+          const step1 = await setLifecycleState(part.value.oid, { ...base, targetStateCode: 'REVIEWING' })
+          if (step1?.code !== 200) {
+            message.error(step1?.message || '发布失败')
+            return Promise.reject()
+          }
+        }
+        const step2 = await setLifecycleState(part.value.oid, { ...base, targetStateCode: 'PUBLISHED' })
+        if (step2?.code !== 200) {
+          message.error(step2?.message || '发布失败')
+          return Promise.reject()
+        }
+        message.success('已定稿发布')
+        await loadDetail()
+      } catch (e) {
+        message.error(e?.response?.data?.message || '发布失败')
+        return Promise.reject()
+      } finally {
+        finalizing.value = false
+      }
+    },
+  })
 }
 
 function fmtTime(v) {
@@ -4858,6 +4955,118 @@ async function loadDocLinks() {
     docLinksList.value = []
   } finally {
     docLinksLoading.value = false
+  }
+}
+
+// ==================== 上传新文档并自动挂载（2026-11-30 简化流程） ====================
+const uploadDocVisible = ref(false)
+const uploadDocSaving = ref(false)
+const uploadDocStageOptions = ref([])
+const uploadDocCtx = ref({ containerOid: '', containerType: 'CORP_RESOURCE', stageOid: null })
+const uploadDocIsTechLib = ref(false)
+const uploadDocForm = ref({})
+const uploadDocFormRef = ref(null)
+const uploadDocFormKey = ref(0)
+
+/**
+ * 打开「上传新文档」：
+ * - 料号挂在系列/型号下 → 文档建在该系列（进系列页研发资料，阶段默认料号当前阶段）
+ * - 料号还在企业资源（前期建号阶段）→ 文档先建进「技术文档知识库」，同样能挂到料号
+ */
+async function openUploadDocModal() {
+  const ct = String(part.value?.containerType || '').toUpperCase()
+  const inSeries = ['PRODUCT_LINE', 'PRODUCT_MODEL'].includes(ct) && !!part.value?.containerOid
+  let containerOid
+  let containerType
+  let stageOid = null
+  uploadDocIsTechLib.value = false
+  if (inSeries) {
+    containerOid = part.value.containerOid
+    containerType = ct
+    stageOid = part.value.stageOid || null
+  } else {
+    const lib = resourceLibraries.value.find(l => String(l.code || '').toUpperCase() === 'TECH_DOC')
+    // 技术文档知识库容器（代码 TECH_DOC）：资源库清单没加载时兜底用固定 oid
+    containerOid = lib?.oid || '8522eaff-53bd-4503-aa5a-6f02159037c1'
+    containerType = 'CORP_RESOURCE'
+    uploadDocIsTechLib.value = true
+  }
+  if (!containerOid) {
+    message.warning('文档归属容器未就绪，请刷新页面重试')
+    return
+  }
+  // 阶段选项取自目标容器（系列=6 个 IPD 阶段；知识库=「技术文档」1 个），缺省取料号当前阶段/首阶段
+  uploadDocStageOptions.value = []
+  try {
+    const res = await getStages(containerOid)
+    const list = res?.code === 200 ? (res.data || []) : []
+    uploadDocStageOptions.value = list.map(s => ({ label: s.name || s.code || '默认阶段', value: s.oid }))
+    if (!stageOid && list.length) stageOid = list[0].oid
+  } catch {
+    uploadDocStageOptions.value = []
+  }
+  uploadDocCtx.value = { containerOid, containerType, stageOid }
+  // 文档类型走布局里的 document-type-select（默认图纸 DOC_DRAWING）
+  uploadDocForm.value = { typeDefinitionCode: 'DOC_DRAWING', stageOid }
+  uploadDocFormKey.value += 1
+  uploadDocVisible.value = true
+}
+
+/** 上传并自动挂为本料号说明文档（DESCRIBES，后端会把 DESCRIPTION 归一化） */
+async function confirmUploadDoc() {
+  const ctx = uploadDocCtx.value
+  if (!ctx.containerOid) {
+    message.warning('文档归属容器未就绪')
+    return
+  }
+  if (!uploadDocForm.value?.name?.trim()) {
+    message.warning('请输入文档名称')
+    return
+  }
+  if (uploadDocFormRef.value?.validate) {
+    const errors = uploadDocFormRef.value.validate() || []
+    if (errors.length) {
+      message.warning(errors.join('；'))
+      return
+    }
+  }
+  uploadDocSaving.value = true
+  try {
+    const payload = { ...(uploadDocForm.value || {}) }
+    if (uploadDocFormRef.value) {
+      const clsIbaFieldNames = uploadDocFormRef.value.getClsIbaFieldNames?.() || []
+      clsIbaFieldNames.forEach(k => delete payload[k])
+      const clsIbaValues = uploadDocFormRef.value.getClsIbaValues?.() || {}
+      if (Object.keys(clsIbaValues).length > 0) payload.clsIbaValues = clsIbaValues
+    }
+    payload.typeDefinitionCode = uploadDocForm.value?.typeDefinitionCode || 'DOC_DRAWING'
+    payload.containerOid = ctx.containerOid
+    payload.containerType = ctx.containerType
+    payload.stageOid = uploadDocForm.value?.stageOid || ctx.stageOid || null
+    payload.folderOid = uploadDocForm.value?.folderOid || null
+    payload.name = String(uploadDocForm.value.name || '').trim()
+    ;['clsOid', 'stageOid', 'folderOid', 'ckfileOid', 'attachmentOid'].forEach(k => {
+      if (payload[k] != null && String(payload[k]).trim() === '') payload[k] = null
+    })
+    const res = await createSoftTypeInstance(payload)
+    if (res?.code !== 200) {
+      message.error(res?.message || '上传失败')
+      return
+    }
+    const doc = res.data || {}
+    const link = await createPartDocLink({ partOid: oid.value, docMasterOid: doc.oid, linkType: 'DESCRIBES' })
+    if (link?.code === 200) {
+      message.success(`已上传并挂到本料号：${doc.number || doc.name || ''}`)
+    } else {
+      message.warning(`文档已创建（${doc.number || doc.name || ''}），挂载失败：${link?.message || '请在下方「添加说明文档」手动关联'}`)
+    }
+    uploadDocVisible.value = false
+    uploadDocForm.value = {}
+    await loadDocLinks()
+  } catch (e) {
+    message.error(e?.response?.data?.message || '上传失败')
+  } finally {
+    uploadDocSaving.value = false
   }
 }
 

@@ -501,7 +501,16 @@ async function loadLayout() {
         layout.form.fields = await stripUnboundClassificationFields(layout.form.fields)
       }
       layoutData.value = layout
-      if (layout?.form?.fields) initDefaultValues(layout.form.fields)
+      if (layout?.form?.fields) {
+        initDefaultValues(layout.form.fields)
+        // 创建模式：基准布局里的「所属产品」（ownerOid，DOCUMENT/ENG_DOCUMENT）必填，
+        // 缺省取当前容器（系列/型号/资源库），建文档不用再手动点一次「所属产品」
+        // （2026-11-30 料号详情「上传新文档」弹窗就是靠这个一步挂载）
+        if (props.operationCode === 'create' && props.currentContainerOid
+            && hasLayoutField('ownerOid') && !localFormData.ownerOid) {
+          localFormData.ownerOid = props.currentContainerOid
+        }
+      }
     } else {
       layoutData.value = null
     }
